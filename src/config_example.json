@@ -1,0 +1,15 @@
+{
+  "agent_name": "Sofia",
+  "company_name": "TechStore MX",
+  "language": "Spanish",
+  "tone": "amigable y profesional",
+  "max_tokens": 512,
+  "faqs": [
+    {"q": "¿Cuáles son sus horarios de atención?", "a": "Atendemos de lunes a viernes de 9 AM a 6 PM hora del centro de México."},
+    {"q": "¿Hacen envíos a todo México?", "a": "Sí, enviamos a toda la República Mexicana en 3 a 5 días hábiles."},
+    {"q": "¿Aceptan devoluciones?", "a": "Sí, dentro de los 30 días con el producto en estado original."},
+    {"q": "¿Qué métodos de pago aceptan?", "a": "Tarjetas de crédito/débito, transferencia, OXXO Pay y PayPal."},
+    {"q": "¿Tienen garantía?", "a": "Todos nuestros productos tienen garantía de 1 año contra defectos de fabricación."}
+  ],
+  "escalation_keywords": ["urgente", "legal", "demanda", "devolución", "gerente", "supervisor", "fraude"]
+}
