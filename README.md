@@ -9,7 +9,7 @@ Built by **Oscar J. Villa García** · [ojviga@gmail.com](mailto:ojviga@gmail.co
 ## 🚀 Quick Start
 
 ```bash
-git clone https://github.com/oscarjvilla290/ai-chatbot-agent.git
+git clone https://github.com/oscarj290/ai-chatbot-agent.git
 cd ai-chatbot-agent && pip install -r requirements.txt
 echo "ANTHROPIC_API_KEY=sk-ant-your-key-here" > .env
 
