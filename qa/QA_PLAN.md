@@ -3,15 +3,33 @@
 ## Scope
 
 1. Product under test: legacy v1, tag `v1.0-legacy` (commit 40b3590).
-2. Behavioral runs: branch `qa/v1-model-patch` (commit 03782cb).
+2. Behavioral runs: branch `qa/v1-model-patch` (commit d7ba345).
 3. Languages: Mexican Spanish (es-MX), English (en) and Spanglish.
 4. Interfaces: HTTP API (`/chat`, `/session`) and command line chat.
 
-## Test environment deviation
+## Test environment deviations
 
-The only change between `v1.0-legacy` and `qa/v1-model-patch` is the model ID in `src/agent.py`: `claude-sonnet-4-20250514` is replaced by `claude-sonnet-5-5`.
+Deviations 1 and 2 are the only code changes between `v1.0-legacy` and `qa/v1-model-patch`, both in `src/agent.py`. Deviation 3 changes the environment, not the code. The tag itself is not modified.
 
-Reason: the original model is retired, so on the tag every message that is not escalated is expected to fail, which would hide all other behavior. See [issue 1](https://github.com/OscarJ290/ai-chatbot-agent/issues/1). The tag itself is not modified.
+### Deviation 1: model ID
+
+Change (commit 03782cb): `claude-sonnet-4-20250514` is replaced by `claude-sonnet-5-5`.
+
+Reason: the original model is retired, so on the tag every message that is not escalated is expected to fail, which would hide all other behavior. See [issue 1](https://github.com/OscarJ290/ai-chatbot-agent/issues/1).
+
+### Deviation 2: thinking setting and text block extraction
+
+Change (commit d7ba345): the request sends `"thinking": {"type": "between_tools"}`, and the reply is read from the first content block whose `type` is `text` instead of `content[0]`. `max_tokens` stays at 512.
+
+Reason: Claude Sonnet 5.5 runs adaptive thinking by default and rejects thinking `disabled` with a 400 error, so the first content block may not be text.
+
+Source: [Claude Sonnet 5.5 migration guide](https://platform.claude.com/docs/en/models/sonnet-5-5/migration-guide).
+
+Status: to be confirmed on the first live call.
+
+### Deviation 3: UTF-8 environment variables
+
+Behavioral runs use `PYTHONUTF8=1` and `PYTHONIOENCODING=utf-8` so that [issue 9](https://github.com/OscarJ290/ai-chatbot-agent/issues/9) and [issue 10](https://github.com/OscarJ290/ai-chatbot-agent/issues/10) do not mask agent behavior. Both bugs stay open.
 
 ## Environment
 
@@ -25,11 +43,12 @@ Reason: the original model is retired, so on the tag every message that is not e
 | Configuration for es-MX and Spanglish | `src/config_example.json` (Sofia, TechStore MX) |
 | Server command | `python src/agent.py --server --port 8000` |
 | API key | `ANTHROPIC_API_KEY` environment variable |
+| Encoding | `PYTHONUTF8=1` and `PYTHONIOENCODING=utf-8` (deviation 3) |
 
-Known conditions on Windows:
+Known conditions on Windows without those variables:
 
-1. `src/config_example.json` is read without an encoding, so accented text is decoded as cp1252. See [issue 2](https://github.com/OscarJ290/ai-chatbot-agent/issues/2).
-2. When the server output is redirected to a file, startup fails with `UnicodeEncodeError` unless `PYTHONIOENCODING=utf-8` is set.
+1. `src/config_example.json` is read without an encoding, so accented text is decoded as cp1252. See [issue 9](https://github.com/OscarJ290/ai-chatbot-agent/issues/9).
+2. When the output is redirected to a file, startup fails with `UnicodeEncodeError`. See [issue 10](https://github.com/OscarJ290/ai-chatbot-agent/issues/10).
 
 ## Severity scale
 
