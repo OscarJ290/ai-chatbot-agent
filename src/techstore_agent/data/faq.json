@@ -1,0 +1,62 @@
+[
+  {
+    "id": "hours",
+    "keywords": ["horario", "horarios", "hora", "atienden", "abren", "cierran", "abierto", "hours", "open", "close", "schedule"],
+    "es": {
+      "question": "¿Cuáles son sus horarios de atención?",
+      "answer": "Atendemos de lunes a viernes de 9 AM a 6 PM, hora del centro de México."
+    },
+    "en": {
+      "question": "What are your business hours?",
+      "answer": "We are open Monday to Friday, 9 AM to 6 PM, central Mexico time."
+    }
+  },
+  {
+    "id": "shipping",
+    "keywords": ["envio", "envios", "enviar", "entrega", "paqueteria", "tarda", "shipping", "ship", "delivery", "deliver"],
+    "es": {
+      "question": "¿Hacen envíos a todo México y cuánto tardan?",
+      "answer": "Sí, enviamos a toda la República Mexicana. La entrega tarda de 3 a 5 días hábiles."
+    },
+    "en": {
+      "question": "Do you ship anywhere in Mexico and how long does delivery take?",
+      "answer": "Yes, we ship anywhere in Mexico. Delivery takes 3 to 5 business days."
+    }
+  },
+  {
+    "id": "returns",
+    "keywords": ["devolucion", "devoluciones", "devolver", "reembolso", "reembolsos", "regresar", "cambio", "refund", "refunds", "return", "returns"],
+    "es": {
+      "question": "¿Aceptan devoluciones y dan reembolsos?",
+      "answer": "Sí. Puedes solicitar una devolución con reembolso dentro de los 30 días naturales posteriores a la entrega, con el producto en su estado original. Cada solicitud la revisa una persona."
+    },
+    "en": {
+      "question": "Do you accept returns and offer refunds?",
+      "answer": "Yes. You can request a return with a refund within 30 calendar days of delivery, with the product in its original condition. A person reviews every request."
+    }
+  },
+  {
+    "id": "payments",
+    "keywords": ["pago", "pagos", "pagar", "tarjeta", "tarjetas", "transferencia", "oxxo", "paypal", "visa", "mastercard", "payment", "payments", "pay", "card"],
+    "es": {
+      "question": "¿Qué métodos de pago aceptan?",
+      "answer": "Aceptamos tarjetas de crédito y débito Visa y Mastercard, transferencia bancaria, OXXO Pay y PayPal."
+    },
+    "en": {
+      "question": "What payment methods do you accept?",
+      "answer": "We accept Visa and Mastercard credit and debit cards, bank transfer, OXXO Pay and PayPal."
+    }
+  },
+  {
+    "id": "warranty",
+    "keywords": ["garantia", "garantias", "defecto", "defectos", "warranty", "guarantee", "defect"],
+    "es": {
+      "question": "¿Tienen garantía?",
+      "answer": "Todos nuestros productos tienen 1 año de garantía contra defectos de fabricación."
+    },
+    "en": {
+      "question": "Do your products have a warranty?",
+      "answer": "All our products have a 1 year warranty against manufacturing defects."
+    }
+  }
+]
