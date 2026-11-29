@@ -15,7 +15,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 log = logging.getLogger(__name__)
 
 CLAUDE_API = "https://api.anthropic.com/v1/messages"
-MODEL      = "claude-sonnet-4-20250514"
+MODEL      = "claude-sonnet-5-5"
 OUTPUT_DIR = Path(__file__).parent.parent / "output"
 
 DEFAULT_CONFIG = {
