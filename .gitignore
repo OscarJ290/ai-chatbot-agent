@@ -1,5 +1,10 @@
 __pycache__/
 *.pyc
+.pytest_cache/
 .env
-output/
+.venv/
+.venv-*/
 venv/
+output/
+var/
+*.db

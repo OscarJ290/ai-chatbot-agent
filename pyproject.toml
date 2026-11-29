@@ -1,0 +1,29 @@
+[project]
+name = "techstore-agent"
+version = "2.0.0.dev0"
+description = "Bilingual customer service agent with tool use for TechStore MX, a fictional store"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "anthropic==2.14.0",
+    "fastapi==0.165.0",
+    "uvicorn==0.55.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2==2.16.2",
+    "pytest==9.2.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "techstore_agent"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
