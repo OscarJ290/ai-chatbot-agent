@@ -6,7 +6,7 @@ Description: Multi-turn conversational AI agent powered by Claude API.
              Runs as CLI or HTTP API server.
 """
 
-import os, json, logging, argparse
+import os, sys, json, logging, argparse
 from pathlib import Path
 from datetime import datetime
 import requests
@@ -180,6 +180,15 @@ def run_cli(agent):
 
 
 if __name__ == "__main__":
+    # Redirected output keeps the locale's encoding (cp1252 on Windows), which
+    # cannot encode the startup banner's emoji and killed the process before
+    # the server or CLI started. Replacing unencodable characters keeps the
+    # banner intact on normal terminals and never crashes on redirected ones.
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, OSError):
+            pass
     parser = argparse.ArgumentParser(description="AI Chatbot Agent — Claude API")
     parser.add_argument("--config", default=None, help="Path to JSON config file")
     parser.add_argument("--server", action="store_true", help="Run as HTTP API server")
