@@ -98,11 +98,11 @@ Language: {self.config['language']}"""
         resp = requests.post(
             CLAUDE_API,
             headers={"x-api-key": self.api_key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
-            json={"model": MODEL, "max_tokens": self.config.get("max_tokens", 512), "system": self.system_prompt, "messages": self.history},
+            json={"model": MODEL, "max_tokens": self.config.get("max_tokens", 512), "thinking": {"type": "between_tools"}, "system": self.system_prompt, "messages": self.history},
             timeout=30,
         )
         resp.raise_for_status()
-        response = resp.json()["content"][0]["text"]
+        response = next(block["text"] for block in resp.json()["content"] if block["type"] == "text")
         self.history.append({"role": "assistant", "content": response})
         return response
 
