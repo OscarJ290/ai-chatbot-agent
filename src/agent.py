@@ -187,6 +187,6 @@ if __name__ == "__main__":
     args = parser.parse_args()
     config = DEFAULT_CONFIG
     if args.config:
-        config = json.loads(Path(args.config).read_text())
+        config = json.loads(Path(args.config).read_text(encoding="utf-8"))
     agent = ChatbotAgent(config)
     start_server(agent, args.port) if args.server else run_cli(agent)
