@@ -228,7 +228,8 @@ def calibration_round(tmp_path, judge_says):
         for item in dev_records()
     ]
     argv = [str(source), "--max-cases", "60", "--max-tokens", "100000"]
-    assert judge.main(argv, env={}, client=FakeClient(*script)) == 0
+    env = {"JUDGE_MODEL": "claude-opus-5-5"}
+    assert judge.main(argv, env=env, client=FakeClient(*script)) == 0
     [judged] = tmp_path.glob("*_judge.json")
     return out, judged
 

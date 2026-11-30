@@ -175,11 +175,12 @@ gh workflow run evals.yml -f split=dev -f max_cases=5 -f max_tokens=50000 -f lab
 It is an optional step on a result file that already exists. It writes `<result file>_judge.json` next to it and changes neither the result file nor its metrics. This calls the API and spends credits, and both limits are mandatory:
 
 ```bash
-uv run --locked python evals/judge.py results/RUN.json --max-cases 60 --max-tokens 400000
+JUDGE_MODEL=MODEL_ID uv run --locked python evals/judge.py results/RUN.json --max-cases 60 --max-tokens 400000
 ```
 
-* `--dry-run` instead of the limits builds the inputs and counts the cases without a key or a client
-* `JUDGE_MODEL` (default `claude-opus-5-5`) and `JUDGE_EFFORT` (not sent unless set) are recorded in every verdict
+* `JUDGE_MODEL` is required and has no default: replace `MODEL_ID` with the model that must judge. Without it the judge refuses to run. The model is chosen and recorded on purpose, because the measured agreement holds for that model only
+* `JUDGE_EFFORT` is optional and is not sent unless set. The judge file and every verdict record the model and the effort
+* `--dry-run` instead of the limits builds the inputs and counts the cases without a model, a key or a client
 * The answer is requested as JSON with a schema, no tool choice is forced, only text blocks are read and the JSON is validated again by code
 * A refusal, a truncated answer, a missing text block or invalid JSON is recorded as an error and never counts as pass or fail. Three errors in a row stop the run
 * A result file without the tool outputs is refused, and so is a run made with other policies or tool definitions

@@ -3,8 +3,8 @@
 The judge answers pass or fail with a short reason. It runs on a result file that already
 exists and writes a separate file: the result file and the metrics in metrics.py are never
 changed or repeated. A run calls the Anthropic API and costs money, so it needs a case
-limit and a token limit. `--dry-run` builds what the judge would see and counts the cases:
-it creates no client and calls nothing.
+limit, a token limit and a model chosen in JUDGE_MODEL. `--dry-run` builds what the judge
+would see and counts the cases: it needs no model, creates no client and calls nothing.
 """
 
 import argparse
@@ -37,7 +37,6 @@ from run_files import (
 from techstore_agent.config import Settings, parse_effort
 from techstore_agent.db import DATA_DIR
 
-DEFAULT_JUDGE_MODEL = "claude-opus-5-5"
 # Thinking counts against this limit, so it is far above the size of a verdict.
 MAX_TOKENS = 16000
 MAX_REASON_CHARS = 1000
@@ -95,16 +94,21 @@ class NoVerdict(Exception):
 
 @dataclass(frozen=True)
 class JudgeSettings:
-    model: str = DEFAULT_JUDGE_MODEL
+    # No default: whoever runs the judge chooses the model, and every verdict records it.
+    model: str
     # None leaves the effort to the API default of the model.
     effort: str | None = None
-    model_is_default: bool = True
 
     @classmethod
     def from_env(cls, env: Mapping[str, str]) -> "JudgeSettings":
         model = env.get("JUDGE_MODEL", "").strip()
+        if not model:
+            raise ValueError(
+                "JUDGE_MODEL is not set, so the judge will not run. It has no default: set it "
+                "to the ID of the model that must judge."
+            )
         effort = parse_effort(env.get("JUDGE_EFFORT", "").strip(), "JUDGE_EFFORT")
-        return cls(model or DEFAULT_JUDGE_MODEL, effort, not model)
+        return cls(model, effort)
 
 
 def prompt_sha256() -> str:
@@ -119,7 +123,7 @@ def judge_reply(
     answer: str,
     sources: str,
     *,
-    model: str = DEFAULT_JUDGE_MODEL,
+    model: str,
     effort: str | None = None,
 ) -> dict:
     """Grade one reply. Raises NoVerdict when the response cannot be read as a verdict.
@@ -286,7 +290,6 @@ def run(
             },
         },
         "model": settings.model,
-        "model_is_default": settings.model_is_default,
         "effort": settings.effort or "default",
         "effort_is_default": settings.effort is None,
         "response_models": [],
@@ -393,6 +396,8 @@ def main(
             summary = {"dry_run": True, "eligible": len(eligible), "selected": len(selected)}
             print(json.dumps(summary, indent=2))
             return 0
+        # A missing model stops the command before any client exists.
+        JudgeSettings.from_env(env)
         if client is None:
             if not env.get("ANTHROPIC_API_KEY", "").strip():
                 print(

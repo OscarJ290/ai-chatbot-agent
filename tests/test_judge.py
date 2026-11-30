@@ -17,6 +17,8 @@ from run_files import NotComparable, load_result, prompt_fingerprint
 from techstore_agent.config import Settings
 
 POLICIES = Settings().policies_path
+MODEL = "claude-opus-5-5"
+CHOSEN = {"JUDGE_MODEL": MODEL}
 
 
 def verdict(value="pass", reason="The sources state it."):
@@ -25,6 +27,7 @@ def verdict(value="pass", reason="The sources state it."):
 
 def grade(*script, **options):
     client = FakeClient(*script)
+    options = {"model": MODEL, **options}
     return judge.judge_reply(client, "Customer: Hours?", "9 to 6.", "## Store FAQ", **options), client
 
 
@@ -128,19 +131,24 @@ def test_an_unfinished_response_gives_no_verdict_even_with_valid_text(stop_reaso
 
 
 def test_settings_read_the_judge_variables_only():
-    unset = judge.JudgeSettings.from_env({"ANTHROPIC_MODEL": "x", "ANTHROPIC_EFFORT": "max"})
-    chosen = judge.JudgeSettings.from_env(
-        {"JUDGE_MODEL": "claude-sonnet-5-5", "JUDGE_EFFORT": "high"}
-    )
+    other = {"ANTHROPIC_EFFORT": "max", "JUDGE_MODEL": "claude-sonnet-5-5"}
+    unset = judge.JudgeSettings.from_env(other)
+    chosen = judge.JudgeSettings.from_env({**other, "JUDGE_EFFORT": "high"})
 
-    assert (unset.model, unset.effort, unset.model_is_default) == ("claude-opus-5-5", None, True)
-    assert (chosen.model, chosen.effort, chosen.model_is_default) == (
-        "claude-sonnet-5-5",
-        "high",
-        False,
-    )
+    assert (unset.model, unset.effort) == ("claude-sonnet-5-5", None)
+    assert (chosen.model, chosen.effort) == ("claude-sonnet-5-5", "high")
     with pytest.raises(ValueError, match="JUDGE_EFFORT"):
-        judge.JudgeSettings.from_env({"JUDGE_EFFORT": "huge"})
+        judge.JudgeSettings.from_env({**other, "JUDGE_EFFORT": "huge"})
+
+
+@pytest.mark.parametrize(
+    "env",
+    [{}, {"JUDGE_MODEL": "  "}, {"ANTHROPIC_MODEL": "claude-sonnet-5-5"}],
+    ids=["unset", "blank", "only the agent model"],
+)
+def test_the_judge_model_has_no_default(env):
+    with pytest.raises(ValueError, match="JUDGE_MODEL is not set"):
+        judge.JudgeSettings.from_env(env)
 
 
 def test_the_sources_hold_the_whole_faq_and_policies():
@@ -250,7 +258,7 @@ def test_the_real_sdk_sends_the_schema_and_no_tool_choice():
         http_client=DefaultHttpxClient(transport=httpx2.MockTransport(handler)),
     )
 
-    result = judge.judge_reply(client, "q", "a", "s", effort="medium")
+    result = judge.judge_reply(client, "q", "a", "s", model=MODEL, effort="medium")
 
     assert result["verdict"] == "pass"
     [body] = bodies
@@ -273,7 +281,7 @@ def result_with(tmp_path, *cases, **changes):
 def command(path, *script, env=None, max_cases=100, max_tokens=10**6):
     client = FakeClient(*script)
     argv = [str(path), "--max-cases", str(max_cases), "--max-tokens", str(max_tokens)]
-    return judge.main(argv, env=env or {}, client=client), client
+    return judge.main(argv, env=CHOSEN if env is None else env, client=client), client
 
 
 def saved_judge_file(path):
@@ -321,7 +329,6 @@ def test_every_verdict_records_the_model_and_effort(tmp_path):
 
     saved = saved_judge_file(path)
     assert (saved["model"], saved["effort"]) == ("claude-sonnet-5-5", "low")
-    assert saved["model_is_default"] is False
     assert saved["effort_is_default"] is False
     assert len(saved["verdicts"]) == 2
     for entry in saved["verdicts"]:
@@ -444,7 +451,7 @@ def test_a_file_written_by_the_runner_can_be_judged(tmp_path):
         max_cases=1,
         max_tokens=1000,
         client=(client := FakeClient(verdict())),
-        env={},
+        env=CHOSEN,
         report=lambda line: None,
     )
 
@@ -484,8 +491,29 @@ def test_a_run_without_a_key_stops_before_creating_a_client(tmp_path, monkeypatc
     monkeypatch.setattr(anthropic, "Anthropic", lambda **kwargs: pytest.fail("client created"))
     path = result_with(tmp_path, answered())
 
-    assert judge.main([str(path), "--max-cases", "1", "--max-tokens", "10"], env={}) == 1
+    assert judge.main([str(path), "--max-cases", "1", "--max-tokens", "10"], env=CHOSEN) == 1
     assert "ANTHROPIC_API_KEY" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "env", [{}, {"ANTHROPIC_API_KEY": "not-a-real-key"}], ids=["no key", "with a key"]
+)
+def test_a_run_without_a_judge_model_is_refused(tmp_path, monkeypatch, capsys, env):
+    monkeypatch.setattr(anthropic, "Anthropic", lambda **kwargs: pytest.fail("client created"))
+    path = result_with(tmp_path, answered())
+
+    assert judge.main([str(path), "--max-cases", "1", "--max-tokens", "10"], env=env) == 1
+    assert "JUDGE_MODEL is not set" in capsys.readouterr().err
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_a_given_client_is_not_called_without_a_judge_model(tmp_path, capsys):
+    path = result_with(tmp_path, answered())
+
+    code, client = command(path, env={})
+
+    assert (code, client.requests) == (1, [])
+    assert "JUDGE_MODEL is not set" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(
