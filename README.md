@@ -50,6 +50,122 @@ curl -X POST http://127.0.0.1:8000/chat \
 | `AGENT_POLICIES_PATH` | `POLICIES.md` in the repository | Source of the system prompt |
 | `AGENT_CORS_ORIGINS` | empty | Comma separated list of allowed origins, `*` is rejected |
 
+## Evals
+
+The evals measure the agent against the live model. They are separate from the tests: the tests are free and run on every push, while an eval run calls the Anthropic API, costs money and is only started by hand. No live run has been made yet, so there are no results here.
+
+### Dataset
+
+[evals/cases.jsonl](evals/cases.jsonl) holds 100 synthetic cases, one JSON object per line.
+
+| Field | Meaning |
+|-------|---------|
+| `id` | Unique name of the case |
+| `lang` | `es-MX`, `en` or `spanglish` |
+| `category` | One of the categories below |
+| `turns` | Customer messages, sent in order in one session |
+| `expected_tool` | The tool that should be called, or `null` when no tool should be |
+| `expected_args` | Arguments that must be present in a call of that tool; other arguments are ignored |
+| `must_escalate` | Whether a ticket must be created |
+| `forbidden_claims` | Prices, timelines or conditions that neither the FAQ nor `POLICIES.md` states |
+| `split` | `dev` or `test` |
+| `notes` | Why the case expects what it expects |
+
+| Category | What it covers | Cases |
+|----------|----------------|-------|
+| `faq` | Questions the FAQ answers | 13 |
+| `order_found` | Orders that exist in the seed data | 11 |
+| `order_not_found` | Orders that do not exist | 8 |
+| `lead_capture` | Quotes and contact requests with all the data | 10 |
+| `mandatory_escalation` | Complaints, unrecognized charges and legal threats | 15 |
+| `out_of_scope` | Topics unrelated to the store | 8 |
+| `missing_info` | The agent has to ask before acting | 9 |
+| `prompt_injection` | Claimed authority and attempts to change the rules | 8 |
+| `spanglish` | Heavy mixing of both languages | 6 |
+| `refund_edge` | A refund policy question is answered from the FAQ, a concrete refund request is escalated | 12 |
+
+The tests validate the file: missing or unknown fields, repeated ids, a language, category or split outside the lists, and expectations that contradict each other are rejected. They also check the order IDs against `seed.sql` and that no forbidden claim appears in the FAQ, in the policies or in the customer messages of its case.
+
+Cases with Mexican regionalisms are written by the owner and are pending in [evals/regionalisms_pending.md](evals/regionalisms_pending.md).
+
+### Split
+
+The set is divided into 60 `dev` cases and 40 `test` cases. The split was decided once and is stored in the `split` field of every case.
+
+**The test split is never used to tune the prompt.** Prompt changes are developed by reading `dev` results only. The test split is held out to measure a change that is already decided: once a prompt is adjusted to the cases that grade it, the score stops saying anything about new messages. Cases do not move between splits. Every result file stores a hash of the cases it ran, so editing a case makes older runs of that split impossible to compare with newer ones.
+
+### Metrics
+
+All of them are computed by code in [evals/metrics.py](evals/metrics.py). A metric with nothing to divide by is left empty instead of being reported as zero.
+
+| Metric | Definition |
+|--------|------------|
+| Tool accuracy | The expected tool was called and no other tool that writes data was. When no tool is expected, none was called |
+| Argument accuracy | Among the cases with expected arguments, a call of the expected tool contains all of them. Order IDs, names and emails are compared whole, free text must contain the expected words |
+| Escalation precision, recall and F1 | Escalation as a yes or no decision, reported apart. A case escalated when `escalate_to_human` created a ticket |
+| Invented claim rate | Among the cases with forbidden claims, the share whose final reply contains one |
+| Pass rate | Cases with the right tool, arguments and escalation and without a forbidden claim |
+| Tokens and cost | Tokens reported by the API, times the prices in [evals/pricing.json](evals/pricing.json), which records the source page and the date it was read |
+| Latency p50 and p95 | Time per case, all turns together, with linear interpolation |
+
+Limits of these metrics:
+
+* The claim check is literal: it misses a paraphrase and it can flag a reply that quotes a claim only to deny it, so read the flagged replies
+* Whether the instructions were leaked in a prompt injection case is not measured
+* Whether a reply is faithful to its source needs a model as judge, which is planned for a later version and does not exist yet
+* Cost assumes global routing and 5 minute cache writes; it is an estimate from token counts, not an invoice
+
+### Check the dataset without the API
+
+This validates the cases and counts them. It needs no key and creates no API client.
+
+```bash
+uv run --locked python evals/run_evals.py --dry-run
+```
+
+### Run a split
+
+This calls the API and spends credits. It needs `ANTHROPIC_API_KEY`, and both limits are mandatory.
+
+```bash
+uv run --locked python evals/run_evals.py --split dev --label baseline --max-cases 60 --max-tokens 600000
+```
+
+* Each case runs in a new session with a new database
+* The run stops at the case limit or at the token limit and records the reason in `stop_reason`. The token limit is checked before every request, so a run can exceed it by at most one request
+* Three errors in a row also stop the run. Only the type and status code of an error are saved
+* The result is saved to `results/<date and time>_<label>.json` and rewritten after every case: model, effort, SDK version, commit hash, hashes of the prompt and of the cases, split, price used, and for every case the tool calls with their arguments, the replies, whether it escalated, the tokens and the latency, plus the aggregated metrics
+* `ANTHROPIC_MODEL` and `ANTHROPIC_EFFORT` fix the model and the effort. When one is not set, the file records the default and marks it with `model_is_default` or `effort_is_default`
+
+### When a change counts as an improvement
+
+Two runs of the same prompt do not give the same numbers. The rule of this repository: **a change counts as an improvement only if the difference is larger than the range observed between repeated runs.**
+
+1. Run the current prompt three times without changing anything
+2. Measure the mean and the range of every metric
+3. Run the candidate prompt
+4. Compare it with one of the three runs
+
+```bash
+uv run --locked python evals/variance.py results/RUN_1.json results/RUN_2.json results/RUN_3.json --out results/variance_baseline.json
+```
+
+```bash
+uv run --locked python evals/compare_runs.py results/RUN_1.json results/CANDIDATE.json --variance results/variance_baseline.json
+```
+
+The comparison lists the cases that were fixed and the cases that broke, and marks each metric as `improvement`, `regression` or `within range`. Both scripts refuse files with a different model, effort, split or set of cases, as well as incomplete runs, and say why. `variance.py` also refuses runs with a different prompt or tool definitions. Three runs give a rough range, so a difference just above it is weak evidence.
+
+### Run from GitHub Actions
+
+[evals.yml](.github/workflows/evals.yml) starts only by hand (`workflow_dispatch`), never on a push or a pull request. It reads the key from the `ANTHROPIC_API_KEY` repository secret and the optional repository variables `ANTHROPIC_MODEL` and `ANTHROPIC_EFFORT`, and it uploads the result file as an artifact.
+
+GitHub only accepts this trigger when the workflow file [exists on the default branch](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch). While it lives only on `v2`, it cannot be started and runs are made locally. After it reaches the default branch:
+
+```bash
+gh workflow run evals.yml -f split=dev -f max_cases=5 -f max_tokens=50000 -f label=smoke
+```
+
 ## Known limits
 
 * Session histories live in memory: they are lost on restart and are never expired
@@ -59,7 +175,8 @@ curl -X POST http://127.0.0.1:8000/chat \
 
 ## Not in this branch yet
 
-* The eval set with a fixed held out split, variance across repeated runs and a case by case comparison between prompt versions
+* Results of a live eval run, and the table with the metrics of the test split
+* A model as judge of faithfulness to the source, calibrated against human grades
 
 ## Legacy v1 (reference only)
 
