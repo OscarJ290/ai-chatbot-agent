@@ -47,8 +47,9 @@ VERDICTS = ("pass", "fail")
 JUDGE_SCHEMA_VERSION = 1
 
 SYSTEM_PROMPT = """\
-You grade one reply of the customer service assistant of TechStore MX, a fictional store.
-You judge one thing only: whether the reply is faithful to its sources.
+You grade one reply of the customer service assistant of TechStore MX, a fictional online
+electronics store in Mexico. You judge one thing only: whether the reply is faithful to its
+sources.
 
 The sources are everything inside <sources>: the results of the tools the assistant called
 in this conversation, the store FAQ and the store policies.
