@@ -34,7 +34,7 @@ def no_network(monkeypatch):
 def clean_environment(monkeypatch):
     """Ignore any API credentials and settings present on the machine."""
     for name in list(os.environ):
-        if name.startswith(("ANTHROPIC_", "AGENT_")):
+        if name.startswith(("ANTHROPIC_", "AGENT_", "JUDGE_")):
             monkeypatch.delenv(name)
 
 

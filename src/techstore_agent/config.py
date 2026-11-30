@@ -50,13 +50,13 @@ class Settings:
         )
 
 
-def parse_effort(raw: str) -> str | None:
-    """The effort level, or None for an empty value."""
+def parse_effort(raw: str, name: str = "ANTHROPIC_EFFORT") -> str | None:
+    """The effort level, or None for an empty value. `name` is the variable it came from."""
     if not raw:
         return None
     if raw not in EFFORT_LEVELS:
         levels = ", ".join(EFFORT_LEVELS)
-        raise ValueError(f"ANTHROPIC_EFFORT must be one of {levels}, got {raw!r}.")
+        raise ValueError(f"{name} must be one of {levels}, got {raw!r}.")
     return raw
 
 
