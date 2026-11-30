@@ -1,19 +1,41 @@
 """A model as judge of what code cannot check: whether a reply is faithful to its sources.
 
-The judge answers pass or fail with a short reason. The metrics in metrics.py stay as they
-are: this module neither repeats nor changes them. Calling the judge uses the Anthropic API
-and costs money.
+The judge answers pass or fail with a short reason. It runs on a result file that already
+exists and writes a separate file: the result file and the metrics in metrics.py are never
+changed or repeated. A run calls the Anthropic API and costs money, so it needs a case
+limit and a token limit. `--dry-run` builds what the judge would see and counts the cases:
+it creates no client and calls nothing.
 """
 
+import argparse
 import hashlib
 import json
+import os
+import sys
 import tempfile
+import time
+import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
-from run_files import prompt_fingerprint
-from techstore_agent.config import parse_effort
+import anthropic
+
+from metrics import TOKEN_FIELDS, cost_usd, load_pricing, price_for
+from run_evals import MAX_CONSECUTIVE_ERRORS, MeteredClient
+from run_files import (
+    NotComparable,
+    error_record,
+    git_state,
+    load_result,
+    new_file,
+    positive,
+    prompt_fingerprint,
+    save_json,
+    stamp,
+)
+from techstore_agent.config import Settings, parse_effort
 from techstore_agent.db import DATA_DIR, init_db
 from techstore_agent.tools import Toolbox
 
@@ -22,6 +44,7 @@ DEFAULT_JUDGE_MODEL = "claude-opus-5-5"
 MAX_TOKENS = 16000
 MAX_REASON_CHARS = 1000
 VERDICTS = ("pass", "fail")
+JUDGE_SCHEMA_VERSION = 1
 
 SYSTEM_PROMPT = """\
 You grade one reply of the customer service assistant of TechStore MX, a fictional store.
@@ -195,6 +218,222 @@ def input_sha256(inputs: dict) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def eligible_cases(result: dict) -> list[dict]:
+    """Only a completed case has a reply to judge."""
+    return [record for record in result["cases"] if record["status"] == "completed"]
+
+
+def run(
+    result: dict,
+    *,
+    source_name: str,
+    out_dir: Path,
+    max_cases: int,
+    max_tokens: int,
+    client,
+    env: Mapping[str, str],
+    report=print,
+) -> tuple[Path, dict]:
+    """Judge the completed cases of a result file. The new file is rewritten after every case."""
+    if max_cases < 1 or max_tokens < 1:
+        raise ValueError("The case limit and the token limit must be positive.")
+    settings = JudgeSettings.from_env(env)
+    policies = Settings.from_env(env).policies_path
+    require_same_prompt(result, policies)
+    eligible = eligible_cases(result)
+    if not eligible:
+        raise ValueError("The result file has no completed case to judge.")
+    # Every input is built before the first request, so a problem costs nothing.
+    selected = [(record["id"], judge_inputs(record, policies)) for record in eligible[:max_cases]]
+    metered = MeteredClient(client, max_tokens)
+    price = price_for(settings.model, load_pricing())
+    commit, dirty = git_state()
+    warnings = []
+    if commit != result.get("commit"):
+        warnings.append(
+            "The run was made at another commit. Order data and the FAQ are read from the "
+            "current files."
+        )
+    started = datetime.now(UTC)
+    judged = {
+        "judge_schema_version": JUDGE_SCHEMA_VERSION,
+        "judge_run_id": uuid.uuid4().hex,
+        "started_at": stamp(started),
+        "finished_at": None,
+        "source": {
+            "file": source_name,
+            **{
+                name: result.get(name)
+                for name in ("run_id", "split", "prompt_label", "model", "effort", "commit")
+            },
+        },
+        "model": settings.model,
+        "model_is_default": settings.model_is_default,
+        "effort": settings.effort or "default",
+        "effort_is_default": settings.effort is None,
+        "response_models": [],
+        "judge_prompt_sha256": prompt_sha256(),
+        "sdk": {"name": "anthropic", "version": anthropic.__version__},
+        "commit": commit,
+        "uncommitted_changes": dirty,
+        "warnings": warnings,
+        "limits": {"max_cases": max_cases, "max_tokens": max_tokens},
+        "eligible_cases": len(eligible),
+        "skipped": [r["id"] for r in result["cases"] if r["status"] != "completed"],
+        "status": "running",
+        "stop_reason": None,
+        "not_run": [record["id"] for record in eligible],
+        "price": price,
+        "usage": dict.fromkeys(TOKEN_FIELDS, 0),
+        "cost_usd": cost_usd(dict.fromkeys(TOKEN_FIELDS, 0), price),
+        "summary": {"pass": 0, "fail": 0, "error": 0},
+        "verdicts": [],
+    }
+    path = new_file(out_dir, f"{Path(source_name).stem}_judge")
+    save_json(path, judged)
+    for warning in warnings:
+        report(f"Warning: {warning}")
+
+    errors_in_a_row = 0
+    stop_reason = None
+    for number, (case_id, inputs) in enumerate(selected):
+        if metered.total_tokens >= max_tokens:
+            stop_reason = "max_tokens"
+            break
+        entry = _judge_case(case_id, inputs, metered, settings)
+        judged["verdicts"].append(entry)
+        judged["not_run"].remove(case_id)
+        judged["response_models"] = sorted(metered.response_models)
+        for name in TOKEN_FIELDS:
+            judged["usage"][name] += entry["usage"][name]
+        judged["cost_usd"] = cost_usd(judged["usage"], price)
+        judged["summary"][entry["verdict"] or "error"] += 1
+        save_json(path, judged)
+        outcome = entry["verdict"] or f"error {entry['error']['type']}"
+        report(
+            f"{number + 1}/{len(selected)} {case_id}: {outcome}, "
+            f"{metered.total_tokens} tokens so far"
+        )
+        errors_in_a_row = errors_in_a_row + 1 if entry["status"] == "error" else 0
+        if errors_in_a_row >= MAX_CONSECUTIVE_ERRORS:
+            stop_reason = "errors"
+            break
+
+    if stop_reason is None and len(selected) < len(eligible):
+        stop_reason = "max_cases"
+    complete = judged["summary"]["pass"] + judged["summary"]["fail"] == len(eligible)
+    judged.update(
+        finished_at=stamp(datetime.now(UTC)),
+        status="complete" if complete else "incomplete",
+        stop_reason=stop_reason,
+    )
+    save_json(path, judged)
+    return path, judged
+
+
+def load_judge_file(path: Path) -> dict:
+    try:
+        judged = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise ValueError(f"{path}: cannot read the file: {error}") from None
+    if not isinstance(judged, dict) or judged.get("judge_schema_version") != JUDGE_SCHEMA_VERSION:
+        raise ValueError(f"{path}: not a judge file of schema version {JUDGE_SCHEMA_VERSION}")
+    return judged
+
+
+def main(
+    argv: list[str] | None = None,
+    env: Mapping[str, str] | None = None,
+    client=None,
+) -> int:
+    env = os.environ if env is None else env
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("results", type=Path, help="A result file written by run_evals.py")
+    parser.add_argument("--max-cases", type=positive, help="Stop after this many cases")
+    parser.add_argument("--max-tokens", type=positive, help="Stop at this many total tokens")
+    parser.add_argument("--out-dir", type=Path, help="Default: the folder of the result file")
+    parser.add_argument("--dry-run", action="store_true", help="Build and count, no API call")
+    args = parser.parse_args(argv)
+
+    if not args.dry_run:
+        required = ("max_cases", "max_tokens")
+        missing = [
+            f"--{name.replace('_', '-')}" for name in required if getattr(args, name) is None
+        ]
+        if missing:
+            parser.error(f"a run needs {', '.join(missing)}")
+
+    try:
+        result = load_result(args.results)
+        if args.dry_run:
+            policies = Settings.from_env(env).policies_path
+            require_same_prompt(result, policies)
+            eligible = eligible_cases(result)
+            selected = eligible[: args.max_cases]
+            for record in selected:
+                judge_inputs(record, policies)
+            summary = {"dry_run": True, "eligible": len(eligible), "selected": len(selected)}
+            print(json.dumps(summary, indent=2))
+            return 0
+        if client is None:
+            if not env.get("ANTHROPIC_API_KEY", "").strip():
+                print(
+                    "ANTHROPIC_API_KEY is not set. Use --dry-run to check without it.",
+                    file=sys.stderr,
+                )
+                return 1
+            client = anthropic.Anthropic(timeout=Settings.from_env(env).timeout)
+        path, judged = run(
+            result,
+            source_name=args.results.name,
+            out_dir=args.out_dir or args.results.parent,
+            max_cases=args.max_cases,
+            max_tokens=args.max_tokens,
+            client=client,
+            env=env,
+        )
+    except (NotComparable, ValueError) as error:
+        print(error, file=sys.stderr)
+        return 1
+
+    print(f"\nJudge run {judged['status']}, stop reason: {judged['stop_reason']}")
+    for name, count in judged["summary"].items():
+        print(f"  {name}: {count}")
+    print(f"  cost_usd: {judged['cost_usd']}")
+    print("The judge is not a gate until its agreement with human grades has been measured.")
+    print(f"Saved to {path}")
+    return 1 if judged["summary"]["error"] else 0
+
+
+def _judge_case(case_id: str, inputs: dict, client: MeteredClient, settings: JudgeSettings) -> dict:
+    client.start_case()
+    entry = {
+        "id": case_id,
+        "status": "error",
+        "verdict": None,
+        "reason": None,
+        "error": None,
+        "model": settings.model,
+        "effort": settings.effort or "default",
+        "response_model": None,
+        "input_sha256": input_sha256(inputs),
+    }
+    started = time.perf_counter()
+    try:
+        verdict = judge_reply(client, **inputs, model=settings.model, effort=settings.effort)
+        entry.update(verdict, status="judged")
+    except NoVerdict as failure:
+        entry.update(
+            error={"type": failure.kind, "status_code": None},
+            response_model=failure.response_model,
+        )
+    except Exception as failure:
+        entry["error"] = error_record(failure)
+    entry["latency_s"] = round(time.perf_counter() - started, 3)
+    entry["usage"] = dict(client.usage)
+    return entry
+
+
 def _tool_results(record: dict) -> list[str]:
     """What the tools answered, rebuilt by running the recorded calls again.
 
@@ -218,3 +457,7 @@ def _tool_results(record: dict) -> list[str]:
                 outcome = "failed" if result.is_error else "succeeded"
                 lines.append(f"{call['name']} {outcome}: {result.content}")
     return lines
+
+
+if __name__ == "__main__":
+    sys.exit(main())

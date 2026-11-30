@@ -2,14 +2,16 @@
 
 import json
 
+import anthropic
 import httpx2
 import pytest
 from anthropic import Anthropic, DefaultHttpxClient
-from eval_samples import call, record
+from anthropic.types import Usage
+from eval_samples import call, record, result_file
 from fakes import FakeClient, response, text, thinking, tool_use
 
 import judge
-from run_files import prompt_fingerprint
+from run_files import NotComparable, load_result, prompt_fingerprint
 from techstore_agent.config import Settings
 
 POLICIES = Settings().policies_path
@@ -239,3 +241,210 @@ def test_the_real_sdk_sends_the_schema_and_no_tool_choice():
     }
     for name in ("tools", "tool_choice", "thinking"):
         assert name not in body
+
+
+def result_with(tmp_path, *cases, **changes):
+    """A result file as the runner saves it, made with the current policies."""
+    changes = {"prompt_sha256": prompt_fingerprint(POLICIES), **changes}
+    path = tmp_path / "2026-11-30T000000Z_baseline.json"
+    path.write_text(json.dumps(result_file("run-1", list(cases), **changes)), encoding="utf-8")
+    return path
+
+
+def command(path, *script, env=None, max_cases=100, max_tokens=10**6):
+    client = FakeClient(*script)
+    argv = [str(path), "--max-cases", str(max_cases), "--max-tokens", str(max_tokens)]
+    return judge.main(argv, env=env or {}, client=client), client
+
+
+def saved_judge_file(path):
+    [found] = path.parent.glob("*_judge.json")
+    return judge.load_judge_file(found)
+
+
+def metered(reply, input_tokens=1000, output_tokens=100):
+    usage = Usage(input_tokens=input_tokens, output_tokens=output_tokens)
+    return reply.model_copy(update={"usage": usage})
+
+
+def test_a_run_writes_a_separate_file_and_leaves_the_results_alone(tmp_path, capsys):
+    failed = answered("c3", status="error")
+    path = result_with(tmp_path, answered("c1"), answered("c2"), failed)
+    before = path.read_bytes()
+
+    code, client = command(path, metered(verdict("pass")), metered(verdict("fail", "Made up.")))
+
+    assert code == 0
+    assert path.read_bytes() == before
+    assert len(client.requests) == 2
+    saved = saved_judge_file(path)
+    assert saved["source"]["file"] == path.name
+    assert saved["source"]["run_id"] == "run-1"
+    assert (saved["status"], saved["stop_reason"]) == ("complete", None)
+    assert saved["skipped"] == ["c3"]
+    assert saved["summary"] == {"pass": 1, "fail": 1, "error": 0}
+    assert saved["judge_prompt_sha256"] == judge.prompt_sha256()
+    assert saved["usage"]["input_tokens"] == 2000
+    assert saved["cost_usd"] == pytest.approx((2000 * 4 + 200 * 20) / 1_000_000)
+    second = saved["verdicts"][1]
+    assert (second["id"], second["verdict"], second["reason"]) == ("c2", "fail", "Made up.")
+    assert second["input_sha256"] == judge.input_sha256(
+        judge.judge_inputs(answered("c2"), POLICIES)
+    )
+    assert "not a gate" in capsys.readouterr().out
+
+
+def test_every_verdict_records_the_model_and_effort(tmp_path):
+    path = result_with(tmp_path, answered("c1"), answered("c2"))
+    env = {"JUDGE_MODEL": "claude-sonnet-5-5", "JUDGE_EFFORT": "low"}
+
+    command(path, verdict(), response(thinking()), env=env)
+
+    saved = saved_judge_file(path)
+    assert (saved["model"], saved["effort"]) == ("claude-sonnet-5-5", "low")
+    assert saved["model_is_default"] is False
+    assert saved["effort_is_default"] is False
+    assert len(saved["verdicts"]) == 2
+    for entry in saved["verdicts"]:
+        assert (entry["model"], entry["effort"]) == ("claude-sonnet-5-5", "low")
+        assert entry["response_model"] == "claude-sonnet-5-5"
+
+
+@pytest.mark.parametrize(
+    ("reply", "kind"),
+    [
+        (response(text("not json")), "invalid_json"),
+        (response(thinking("pass"), stop_reason="end_turn"), "no_text"),
+        (response(stop_reason="refusal"), "refusal"),
+    ],
+    ids=["invalid json", "no text", "refusal"],
+)
+def test_a_case_without_a_verdict_is_recorded_as_an_error(tmp_path, reply, kind):
+    path = result_with(tmp_path, answered("c1"), answered("c2"))
+
+    code, _ = command(path, reply, verdict())
+
+    assert code == 1
+    saved = saved_judge_file(path)
+    first = saved["verdicts"][0]
+    assert (first["status"], first["verdict"], first["reason"]) == ("error", None, None)
+    assert first["error"] == {"type": kind, "status_code": None}
+    assert saved["summary"] == {"pass": 1, "fail": 0, "error": 1}
+    assert saved["status"] == "incomplete"
+
+
+def test_an_api_error_is_recorded_without_its_message(tmp_path):
+    path = result_with(tmp_path, answered())
+
+    command(path, TimeoutError("private detail"))
+
+    [found] = tmp_path.glob("*_judge.json")
+    assert "private detail" not in found.read_text(encoding="utf-8")
+    assert saved_judge_file(path)["verdicts"][0]["error"]["type"] == "TimeoutError"
+
+
+def test_stops_after_three_errors_in_a_row(tmp_path):
+    path = result_with(tmp_path, *(answered(name) for name in "abcde"))
+
+    _, client = command(path, *[response(text("no"))] * 3)
+
+    saved = saved_judge_file(path)
+    assert len(client.requests) == 3
+    assert saved["stop_reason"] == "errors"
+    assert saved["not_run"] == ["d", "e"]
+
+
+def test_stops_at_the_case_limit(tmp_path):
+    path = result_with(tmp_path, answered("a"), answered("b"))
+
+    _, client = command(path, verdict(), max_cases=1)
+
+    saved = saved_judge_file(path)
+    assert len(client.requests) == 1
+    assert (saved["status"], saved["stop_reason"]) == ("incomplete", "max_cases")
+    assert saved["not_run"] == ["b"]
+
+
+def test_stops_at_the_token_limit(tmp_path):
+    path = result_with(tmp_path, answered("a"), answered("b"))
+
+    # One response uses 1100 tokens, so a second request is never sent.
+    _, client = command(path, metered(verdict()), max_tokens=1100)
+
+    saved = saved_judge_file(path)
+    assert len(client.requests) == 1
+    assert (saved["status"], saved["stop_reason"]) == ("incomplete", "max_tokens")
+    assert saved["not_run"] == ["b"]
+
+
+def test_a_second_run_does_not_overwrite_the_first(tmp_path):
+    path = result_with(tmp_path, answered())
+
+    command(path, verdict())
+    command(path, verdict())
+
+    assert len(list(tmp_path.glob("*_judge*.json"))) == 2
+
+
+def test_the_judge_file_is_not_mistaken_for_a_result_file(tmp_path):
+    path = result_with(tmp_path, answered())
+    command(path, verdict())
+    [found] = tmp_path.glob("*_judge.json")
+
+    with pytest.raises(NotComparable, match="schema version"):
+        load_result(found)
+    with pytest.raises(ValueError, match="not a judge file"):
+        judge.load_judge_file(path)
+
+
+def test_dry_run_counts_without_a_client_or_a_file(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(anthropic, "Anthropic", lambda **kwargs: pytest.fail("client created"))
+    path = result_with(tmp_path, answered("a"), answered("b", status="error"))
+
+    assert judge.main([str(path), "--dry-run"], env={}) == 0
+
+    assert json.loads(capsys.readouterr().out) == {"dry_run": True, "eligible": 1, "selected": 1}
+    assert list(tmp_path.iterdir()) == [path]
+
+
+@pytest.mark.parametrize("omitted", ["--max-cases", "--max-tokens"])
+def test_a_run_requires_both_limits(tmp_path, omitted, capsys):
+    path = result_with(tmp_path, answered())
+    options = {"--max-cases": "1", "--max-tokens": "10"}
+    del options[omitted]
+    argv = [str(path), *(part for pair in options.items() for part in pair)]
+
+    with pytest.raises(SystemExit):
+        judge.main(argv, env={}, client=FakeClient())
+
+    assert omitted in capsys.readouterr().err
+
+
+def test_a_run_without_a_key_stops_before_creating_a_client(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(anthropic, "Anthropic", lambda **kwargs: pytest.fail("client created"))
+    path = result_with(tmp_path, answered())
+
+    assert judge.main([str(path), "--max-cases", "1", "--max-tokens", "10"], env={}) == 1
+    assert "ANTHROPIC_API_KEY" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("changes", "case_changes", "message"),
+    [
+        ({"prompt_sha256": "other"}, {}, "changed since this run"),
+        ({}, {"status": "error"}, "no completed case"),
+        ({}, {"tool_calls": [call("lookup_order", {"order_id": "TS10234"}, True)]}, "outcome"),
+    ],
+    ids=["other policies", "nothing completed", "other data"],
+)
+def test_a_file_that_cannot_be_judged_costs_nothing(
+    tmp_path, capsys, changes, case_changes, message
+):
+    path = result_with(tmp_path, answered(**case_changes), **changes)
+
+    code, client = command(path)
+
+    assert code == 1
+    assert client.requests == []
+    assert message in capsys.readouterr().err
+    assert list(tmp_path.iterdir()) == [path]
