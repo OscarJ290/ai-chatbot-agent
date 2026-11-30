@@ -1,0 +1,78 @@
+name: Evals
+
+# Calls the Anthropic API and costs money: started by hand only, never by a push.
+on:
+  workflow_dispatch:
+    inputs:
+      split:
+        description: Split to run. The test split is never used to tune the prompt
+        type: choice
+        options:
+          - dev
+          - test
+        default: dev
+        required: true
+      max_cases:
+        description: Maximum number of cases
+        type: number
+        default: 5
+        required: true
+      max_tokens:
+        description: Maximum number of total tokens
+        type: number
+        default: 50000
+        required: true
+      label:
+        description: Prompt label, used in the result file name
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+# One paid run at a time.
+concurrency:
+  group: evals
+  cancel-in-progress: false
+
+jobs:
+  evals:
+    name: eval run
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.9"
+          python-version: "3.12"
+      - name: Install dependencies
+        run: uv sync --locked
+      - name: Check the dataset
+        run: uv run --locked python evals/run_evals.py --dry-run
+      - name: Run the evals
+        # Inputs reach the shell as variables, never as part of the script.
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Optional repository variables. Empty means the default, and the result says so.
+          ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+          ANTHROPIC_EFFORT: ${{ vars.ANTHROPIC_EFFORT }}
+          EVAL_SPLIT: ${{ inputs.split }}
+          EVAL_MAX_CASES: ${{ inputs.max_cases }}
+          EVAL_MAX_TOKENS: ${{ inputs.max_tokens }}
+          EVAL_LABEL: ${{ inputs.label }}
+        run: >
+          uv run --locked python evals/run_evals.py
+          --split "$EVAL_SPLIT"
+          --max-cases "$EVAL_MAX_CASES"
+          --max-tokens "$EVAL_MAX_TOKENS"
+          --label="$EVAL_LABEL"
+      - name: Upload the result file
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: eval-results-${{ github.run_id }}-${{ github.run_attempt }}
+          path: results/*.json
+          if-no-files-found: warn
