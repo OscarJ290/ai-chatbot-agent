@@ -26,4 +26,5 @@ module-name = "techstore_agent"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["evals"]
 addopts = "-q"
