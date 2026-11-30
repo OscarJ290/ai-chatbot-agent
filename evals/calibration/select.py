@@ -22,7 +22,7 @@ import os
 from collections import Counter
 from collections.abc import Mapping
 
-from judge import eligible_cases, input_sha256, judge_inputs, require_same_prompt
+from judge import eligible_cases, input_sha256, judge_inputs, require_sources
 from run_files import NotComparable, load_result, positive, save_json
 from techstore_agent.config import Settings
 
@@ -83,7 +83,7 @@ def write_sample(
     for path in (out, companion):
         if path.exists():
             raise ValueError(f"{path} already exists and may hold grades. Choose another --out.")
-    require_same_prompt(result, policies)
+    require_sources(result, policies)
     chosen = choose(eligible_cases(result), count, seed)
     rows, cases = [], []
     for record in chosen:

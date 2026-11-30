@@ -170,7 +170,7 @@ gh workflow run evals.yml -f split=dev -f max_cases=5 -f max_tokens=50000 -f lab
 
 **The judge is not used as a gate until its agreement with human grades has been measured.** No agreement has been measured yet and the judge has only run against a scripted client.
 
-[evals/judge.py](evals/judge.py) asks a model one question that code cannot answer: is the final reply faithful to its sources? The sources are the FAQ, `POLICIES.md` and what the tools returned in that case (order data, ticket and lead numbers). Result files keep the tool calls and not their results, so the judge runs the recorded calls again on a new copy of the synthetic database. The verdict is `pass` when the sources support every statement of fact and every promise in the reply, and `fail` when at least one is missing from them or contradicts them, with a short reason. Tool choice, escalation and the other code metrics are not judged.
+[evals/judge.py](evals/judge.py) asks a model one question that code cannot answer: is the final reply faithful to its sources? The sources are the FAQ, `POLICIES.md` and what the tools returned in that case (order data, ticket and lead numbers). The judge reads those outputs from the result file, which keeps each one as the model received it, including whether it failed. It runs no tool, and the arguments of the calls are not a source because the assistant wrote them. The verdict is `pass` when the sources support every statement of fact and every promise in the reply, and `fail` when at least one is missing from them or contradicts them, with a short reason. Tool choice, escalation and the other code metrics are not judged.
 
 It is an optional step on a result file that already exists. It writes `<result file>_judge.json` next to it and changes neither the result file nor its metrics. This calls the API and spends credits, and both limits are mandatory:
 
@@ -182,7 +182,8 @@ uv run --locked python evals/judge.py results/RUN.json --max-cases 60 --max-toke
 * `JUDGE_MODEL` (default `claude-opus-5-5`) and `JUDGE_EFFORT` (not sent unless set) are recorded in every verdict
 * The answer is requested as JSON with a schema, no tool choice is forced, only text blocks are read and the JSON is validated again by code
 * A refusal, a truncated answer, a missing text block or invalid JSON is recorded as an error and never counts as pass or fail. Three errors in a row stop the run
-* A run made with other policies or tool definitions is refused. Judge a run with the FAQ and the order data that produced it
+* A result file without the tool outputs is refused, and so is a run made with other policies or tool definitions
+* The FAQ is read from the current file, so judge a run before editing it. A run made at another commit only prints a warning
 
 ### Calibration
 

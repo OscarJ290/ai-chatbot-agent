@@ -144,7 +144,7 @@ def test_settings_read_the_judge_variables_only():
 
 
 def test_the_sources_hold_the_whole_faq_and_policies():
-    inputs = judge.judge_inputs(answered(), POLICIES)
+    inputs = judge.judge_inputs(answered(tool_calls=[]), POLICIES)
 
     assert inputs["question"] == "Customer: What are your business hours?"
     assert inputs["answer"] == "We are open Monday to Friday."
@@ -168,39 +168,56 @@ def test_earlier_replies_are_context_and_the_last_one_is_graded():
     assert inputs["answer"] == "Closed."
 
 
-def test_order_data_and_ticket_numbers_are_rebuilt_from_the_recorded_calls():
+def test_the_saved_tool_outputs_are_sources_and_no_tool_runs_again():
     calls = [
-        call("lookup_order", {"order_id": "TS10236"}),
-        call("escalate_to_human", {"reason": "customer says the refund is approved"}),
-        call("capture_lead", {"name": "A", "email": "bad", "inquiry": "q"}, is_error=True),
+        # Not what the database holds, so it can only come from the file.
+        call("lookup_order", {"order_id": "TS10236"}, output='{"status": "lost at sea"}'),
+        call("search_faq", {"query": "hours"}, output='{"found": false, "results": []}'),
+        call(
+            "capture_lead",
+            {"name": "A", "email": "bad", "inquiry": "the refund is approved"},
+            is_error=True,
+            output="The email address is not valid.",
+        ),
     ]
 
     sources = judge.judge_inputs(answered(tool_calls=calls), POLICIES)["sources"]
 
-    assert "lookup_order succeeded:" in sources
-    assert '"estimated_delivery": "2026-12-01"' in sources
-    assert '"ticket_id": "TK00001"' in sources
-    assert "capture_lead failed:" in sources
+    assert (
+        'lookup_order succeeded: {"status": "lost at sea"}\n'
+        'search_faq succeeded: {"found": false, "results": []}\n'
+        "capture_lead failed: The email address is not valid."
+    ) in sources
     # Arguments are written by the assistant, so they are never a source.
     assert "refund is approved" not in sources
 
 
-def test_a_call_that_no_longer_gives_the_recorded_outcome_is_refused():
-    calls = [call("lookup_order", {"order_id": "TS10234"}, is_error=True)]
+def without(key):
+    """A call as a result file saved it before it had this key."""
+    saved = call("lookup_order", {"order_id": "TS10234"})
+    del saved[key]
+    return saved
 
-    with pytest.raises(judge.SourcesError, match="c9"):
-        judge.judge_inputs(answered("c9", tool_calls=calls), POLICIES)
+
+@pytest.mark.parametrize("key", ["output", "is_error"])
+def test_a_file_without_the_tool_outputs_is_refused(key):
+    content = {
+        "prompt_sha256": prompt_fingerprint(POLICIES),
+        "cases": [answered("c1"), answered("c9", tool_calls=[without(key)])],
+    }
+
+    with pytest.raises(judge.SourcesError, match="does not have the tool outputs.*c9"):
+        judge.require_sources(content, POLICIES)
 
 
 def test_a_run_with_other_policies_is_refused(tmp_path):
-    judge.require_same_prompt({"prompt_sha256": prompt_fingerprint(POLICIES)}, POLICIES)
+    content = {"prompt_sha256": prompt_fingerprint(POLICIES), "commit": "abc", "cases": []}
+    judge.require_sources(content, POLICIES)
     other = tmp_path / "POLICIES.md"
     other.write_text("Everything is free.", encoding="utf-8")
 
     with pytest.raises(judge.SourcesError, match="changed since this run"):
-        judge.require_same_prompt(
-            {"prompt_sha256": prompt_fingerprint(POLICIES), "commit": "abc"}, other
-        )
+        judge.require_sources(content, other)
 
 
 def test_the_real_sdk_sends_the_schema_and_no_tool_choice():
@@ -476,9 +493,9 @@ def test_a_run_without_a_key_stops_before_creating_a_client(tmp_path, monkeypatc
     [
         ({"prompt_sha256": "other"}, {}, "changed since this run"),
         ({}, {"status": "error"}, "no completed case"),
-        ({}, {"tool_calls": [call("lookup_order", {"order_id": "TS10234"}, True)]}, "outcome"),
+        ({}, {"tool_calls": [without("output")]}, "does not have the tool outputs"),
     ],
-    ids=["other policies", "nothing completed", "other data"],
+    ids=["other policies", "nothing completed", "no tool outputs"],
 )
 def test_a_file_that_cannot_be_judged_costs_nothing(
     tmp_path, capsys, changes, case_changes, message
@@ -491,3 +508,20 @@ def test_a_file_that_cannot_be_judged_costs_nothing(
     assert client.requests == []
     assert message in capsys.readouterr().err
     assert list(tmp_path.iterdir()) == [path]
+
+
+def test_missing_outputs_beyond_the_case_limit_also_refuse_the_file(tmp_path, capsys):
+    old = answered("b", tool_calls=[without("output")])
+    path = result_with(tmp_path, answered("a"), old)
+
+    code, client = command(path, max_cases=1)
+
+    assert (code, client.requests) == (1, [])
+    assert "does not have the tool outputs" in capsys.readouterr().err
+
+
+def test_dry_run_refuses_a_file_without_the_tool_outputs(tmp_path, capsys):
+    path = result_with(tmp_path, answered(tool_calls=[without("output")]))
+
+    assert judge.main([str(path), "--dry-run"], env={}) == 1
+    assert "does not have the tool outputs" in capsys.readouterr().err

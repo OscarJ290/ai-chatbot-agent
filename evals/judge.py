@@ -12,7 +12,6 @@ import hashlib
 import json
 import os
 import sys
-import tempfile
 import time
 import uuid
 from collections.abc import Mapping
@@ -36,8 +35,7 @@ from run_files import (
     stamp,
 )
 from techstore_agent.config import Settings, parse_effort
-from techstore_agent.db import DATA_DIR, init_db
-from techstore_agent.tools import Toolbox
+from techstore_agent.db import DATA_DIR
 
 DEFAULT_JUDGE_MODEL = "claude-opus-5-5"
 # Thinking counts against this limit, so it is far above the size of a verdict.
@@ -83,7 +81,7 @@ OUTPUT_SCHEMA = {
 
 
 class SourcesError(ValueError):
-    """The sources of a run cannot be rebuilt. The message says why."""
+    """The sources of a run are missing or changed. The message says why."""
 
 
 class NoVerdict(Exception):
@@ -177,14 +175,34 @@ def parse_verdict(text: str) -> dict | None:
     return {"verdict": verdict, "reason": reason}
 
 
-def require_same_prompt(result: dict, policies_path: Path) -> None:
-    """Refuse to judge a run against policies or tools it never saw."""
+def require_sources(result: dict, policies_path: Path) -> None:
+    """Refuse a run whose replies cannot be judged against what they were written from."""
+    for record in eligible_cases(result):
+        tool_results(record)
     if result.get("prompt_sha256") != prompt_fingerprint(policies_path):
         raise SourcesError(
             "The policies or the tool definitions changed since this run, so its replies "
             "cannot be judged against the current files. Check out the commit of the run: "
             f"{result.get('commit')}."
         )
+
+
+def tool_results(record: dict) -> list[str]:
+    """What each tool answered, as the result file saved it. No tool is run.
+
+    The arguments are left out: the assistant wrote them, so they are not a source.
+    """
+    lines = []
+    for call in record["tool_calls"]:
+        output, is_error = call.get("output"), call.get("is_error")
+        if not isinstance(output, str) or not isinstance(is_error, bool):
+            raise SourcesError(
+                "The result file does not have the tool outputs (case "
+                f"{record['id']}, {call['name']}), so the judge cannot run on it. Make a new "
+                "run with run_evals.py, which saves them."
+            )
+        lines.append(f"{call['name']} {'failed' if is_error else 'succeeded'}: {output}")
+    return lines
 
 
 def judge_inputs(record: dict, policies_path: Path) -> dict:
@@ -202,7 +220,7 @@ def judge_inputs(record: dict, policies_path: Path) -> dict:
         for language in ("es", "en")
     ]
     sections = (
-        ("Tool results of this conversation", "\n".join(_tool_results(record)) or "None."),
+        ("Tool results of this conversation", "\n".join(tool_results(record)) or "None."),
         ("Store FAQ", "\n\n".join(entries)),
         ("Store policies", policies_path.read_text(encoding="utf-8").strip()),
     )
@@ -240,7 +258,7 @@ def run(
         raise ValueError("The case limit and the token limit must be positive.")
     settings = JudgeSettings.from_env(env)
     policies = Settings.from_env(env).policies_path
-    require_same_prompt(result, policies)
+    require_sources(result, policies)
     eligible = eligible_cases(result)
     if not eligible:
         raise ValueError("The result file has no completed case to judge.")
@@ -252,8 +270,7 @@ def run(
     warnings = []
     if commit != result.get("commit"):
         warnings.append(
-            "The run was made at another commit. Order data and the FAQ are read from the "
-            "current files."
+            "The run was made at another commit. The FAQ is read from the current file."
         )
     started = datetime.now(UTC)
     judged = {
@@ -368,7 +385,7 @@ def main(
         result = load_result(args.results)
         if args.dry_run:
             policies = Settings.from_env(env).policies_path
-            require_same_prompt(result, policies)
+            require_sources(result, policies)
             eligible = eligible_cases(result)
             selected = eligible[: args.max_cases]
             for record in selected:
@@ -433,31 +450,6 @@ def _judge_case(case_id: str, inputs: dict, client: MeteredClient, settings: Jud
     entry["latency_s"] = round(time.perf_counter() - started, 3)
     entry["usage"] = dict(client.usage)
     return entry
-
-
-def _tool_results(record: dict) -> list[str]:
-    """What the tools answered, rebuilt by running the recorded calls again.
-
-    Result files keep the calls but not their results. Each case ran on a new database,
-    so the same calls on a new database give the same order data and ticket numbers.
-    The FAQ is already a source as a whole, so searches are left out.
-    """
-    lines = []
-    with tempfile.TemporaryDirectory() as folder:
-        path = Path(folder) / "replay.db"
-        init_db(path)
-        toolbox = Toolbox(path)
-        for call in record["tool_calls"]:
-            result = toolbox.execute(call["name"], call["arguments"], record["id"])
-            if result.is_error != call["is_error"]:
-                raise SourcesError(
-                    f"Case {record['id']}: running {call['name']} again did not give the "
-                    "recorded outcome, so the data changed since this run."
-                )
-            if call["name"] != "search_faq":
-                outcome = "failed" if result.is_error else "succeeded"
-                lines.append(f"{call['name']} {outcome}: {result.content}")
-    return lines
 
 
 if __name__ == "__main__":

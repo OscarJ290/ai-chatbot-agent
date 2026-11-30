@@ -1,8 +1,8 @@
 """Synthetic case records and result files with values that are easy to check by hand."""
 
 
-def call(name, arguments=None, is_error=False):
-    return {"name": name, "arguments": arguments or {}, "is_error": is_error}
+def call(name, arguments=None, is_error=False, output='{"found": true}'):
+    return {"name": name, "arguments": arguments or {}, "is_error": is_error, "output": output}
 
 
 def record(case_id="c1", **changes):

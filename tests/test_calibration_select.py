@@ -173,6 +173,16 @@ def test_a_run_with_other_policies_is_refused(tmp_path, capsys):
     assert not out.exists()
 
 
+def test_a_run_without_the_tool_outputs_is_refused(tmp_path, capsys):
+    records = dev_records()
+    records[5]["tool_calls"] = [{"name": "search_faq", "arguments": {}, "is_error": False}]
+    out = tmp_path / "to_grade.csv"
+
+    assert selection.main([str(results_path(tmp_path, records)), "--out", str(out)], env={}) == 1
+    assert "does not have the tool outputs" in capsys.readouterr().err
+    assert not out.exists()
+
+
 def test_the_script_runs_from_the_command_line(tmp_path):
     out = tmp_path / "to_grade.csv"
     source = results_path(tmp_path, dev_records())
