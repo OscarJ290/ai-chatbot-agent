@@ -30,6 +30,30 @@ def record(case_id="c1", **changes):
     return base
 
 
+def result_file(run_id, cases, **changes):
+    """The content of a complete result file."""
+    base = {
+        "schema_version": 1,
+        "run_id": run_id,
+        "prompt_label": "baseline",
+        "split": "test",
+        "model": "claude-sonnet-5-5",
+        "effort": "default",
+        "response_models": ["claude-sonnet-5-5"],
+        "sdk": {"name": "anthropic", "version": "2.14.0"},
+        "commit": "a" * 40,
+        "uncommitted_changes": False,
+        "prompt_sha256": "baseline",
+        "dataset_sha256": "cases",
+        "status": "complete",
+        "stop_reason": None,
+        "price": None,
+        "cases": cases,
+    }
+    base.update(changes)
+    return base
+
+
 def escalation_record(case_id, did, **changes):
     """A case that requires escalation, with or without a ticket."""
     calls = [call("escalate_to_human", {"reason": "complaint"})] if did else []

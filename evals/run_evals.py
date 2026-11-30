@@ -22,13 +22,13 @@ import anthropic
 
 from dataset import CASES_PATH, SPLITS, DatasetError, counts, fingerprint, load_cases, select_split
 from metrics import TOKEN_FIELDS, aggregate, flat, load_pricing, price_for, score_case
+from run_files import SCHEMA_VERSION
 from techstore_agent.agent import Agent
 from techstore_agent.config import REPO_ROOT, Settings
 from techstore_agent.db import init_db
 from techstore_agent.prompts import build_system_prompt
 from techstore_agent.tools import TOOL_DEFINITIONS, Toolbox
 
-SCHEMA_VERSION = 1
 RESULTS_DIR = REPO_ROOT / "results"
 # The label becomes part of a file name.
 LABEL_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
