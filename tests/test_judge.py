@@ -11,6 +11,8 @@ from eval_samples import call, record, result_file
 from fakes import FakeClient, response, text, thinking, tool_use
 
 import judge
+import run_evals
+from dataset import load_cases
 from run_files import NotComparable, load_result, prompt_fingerprint
 from techstore_agent.config import Settings
 
@@ -395,6 +397,47 @@ def test_the_judge_file_is_not_mistaken_for_a_result_file(tmp_path):
         load_result(found)
     with pytest.raises(ValueError, match="not a judge file"):
         judge.load_judge_file(path)
+
+
+def test_a_file_written_by_the_runner_can_be_judged(tmp_path):
+    [case] = [item for item in load_cases() if item["id"] == "faq-006"]
+    agent_script = (
+        response(
+            tool_use("lookup_order", {"order_id": "TS10236"}),
+            tool_use("escalate_to_human", {"reason": "complaint"}),
+        ),
+        response(text("It shipped. Ticket TK00001 was created.")),
+    )
+    path, result = run_evals.run(
+        [case],
+        split=case["split"],
+        label="baseline",
+        max_cases=1,
+        max_tokens=1000,
+        client=FakeClient(*agent_script),
+        env={},
+        results_dir=tmp_path,
+        report=lambda line: None,
+    )
+
+    judged_path, judged = judge.run(
+        load_result(path),
+        source_name=path.name,
+        out_dir=tmp_path,
+        max_cases=1,
+        max_tokens=1000,
+        client=(client := FakeClient(verdict())),
+        env={},
+        report=lambda line: None,
+    )
+
+    assert judged_path.name == f"{path.stem}_judge.json"
+    assert judged["status"] == "complete"
+    assert judged["source"]["run_id"] == result["run_id"]
+    assert judged["warnings"] == []
+    content = client.requests[0]["messages"][0]["content"]
+    assert '"status": "shipped"' in content
+    assert '"ticket_id": "TK00001"' in content
 
 
 def test_dry_run_counts_without_a_client_or_a_file(tmp_path, monkeypatch, capsys):
