@@ -69,11 +69,13 @@ class Agent:
         toolbox: Toolbox,
         system_prompt: str,
         model: str = DEFAULT_MODEL,
+        effort: str | None = None,
     ):
         self.client = client
         self.toolbox = toolbox
         self.system_prompt = system_prompt
         self.model = model
+        self.effort = effort
         self._sessions: dict[str, _Session] = {}
         self._sessions_lock = threading.Lock()
 
@@ -94,6 +96,8 @@ class Agent:
         history.append({"role": "user", "content": message})
         calls: list[ToolCall] = []
         iterations = 0
+        # Without an explicit effort the request does not mention it.
+        options = {"output_config": {"effort": self.effort}} if self.effort else {}
 
         while True:
             response = self.client.messages.create(
@@ -102,6 +106,7 @@ class Agent:
                 system=self.system_prompt,
                 tools=self.toolbox.definitions,
                 messages=list(history),
+                **options,
             )
             stop_reason = response.stop_reason
 

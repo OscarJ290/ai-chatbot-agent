@@ -42,6 +42,7 @@ curl -X POST http://127.0.0.1:8000/chat \
 |----------|---------|---------|
 | `ANTHROPIC_API_KEY` | none | API credential |
 | `ANTHROPIC_MODEL` | `claude-sonnet-5-5` | Model ID |
+| `ANTHROPIC_EFFORT` | not sent | `low`, `medium`, `high`, `xhigh` or `max`; without it the API default of the model applies |
 | `ANTHROPIC_TIMEOUT` | `300` | Seconds per API request, a positive number |
 | `AGENT_HOST` | `127.0.0.1` | Server address |
 | `AGENT_PORT` | `8000` | Server port |

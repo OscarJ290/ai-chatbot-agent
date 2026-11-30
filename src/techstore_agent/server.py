@@ -39,6 +39,7 @@ def build_agent(settings: Settings, client=None) -> Agent:
         Toolbox(settings.db_path),
         build_system_prompt(settings.policies_path),
         model=settings.model,
+        effort=settings.effort,
     )
 
 

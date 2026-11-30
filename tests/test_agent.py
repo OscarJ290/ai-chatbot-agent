@@ -55,6 +55,17 @@ def test_request_shape(make_agent):
     assert request["messages"] == [{"role": "user", "content": "Hola"}]
 
 
+def test_an_explicit_effort_is_sent_with_every_request(db_path):
+    client = FakeClient(
+        response(tool_use("search_faq", {"query": "hours"})), response(text("Listo"))
+    )
+    agent = Agent(client, Toolbox(db_path), "system", effort="low")
+
+    agent.reply("a", "Horario")
+
+    assert [r["output_config"] for r in client.requests] == [{"effort": "low"}] * 2
+
+
 def test_system_prompt_comes_from_the_policies_file(make_agent):
     agent, client = make_agent(response(text("Hola")))
 

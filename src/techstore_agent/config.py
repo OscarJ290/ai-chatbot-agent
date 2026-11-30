@@ -10,6 +10,7 @@ DEFAULT_MODEL = "claude-sonnet-5-5"
 DEFAULT_TIMEOUT = 300.0
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8000
+EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
 
 # POLICIES.md lives at the root of the repository, which uv installs in editable mode.
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -18,6 +19,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 @dataclass(frozen=True)
 class Settings:
     model: str = DEFAULT_MODEL
+    # None leaves the effort to the API default of the model.
+    effort: str | None = None
     timeout: float = DEFAULT_TIMEOUT
     host: str = DEFAULT_HOST
     port: int = DEFAULT_PORT
@@ -37,6 +40,7 @@ class Settings:
             raise ValueError("AGENT_CORS_ORIGINS must list explicit origins, '*' is not allowed.")
         return cls(
             model=text("ANTHROPIC_MODEL", DEFAULT_MODEL),
+            effort=parse_effort(text("ANTHROPIC_EFFORT", "")),
             timeout=_timeout(text("ANTHROPIC_TIMEOUT", str(DEFAULT_TIMEOUT))),
             host=text("AGENT_HOST", DEFAULT_HOST),
             port=_port(text("AGENT_PORT", str(DEFAULT_PORT))),
@@ -44,6 +48,16 @@ class Settings:
             policies_path=Path(text("AGENT_POLICIES_PATH", str(cls.policies_path))),
             cors_origins=origins,
         )
+
+
+def parse_effort(raw: str) -> str | None:
+    """The effort level, or None for an empty value."""
+    if not raw:
+        return None
+    if raw not in EFFORT_LEVELS:
+        levels = ", ".join(EFFORT_LEVELS)
+        raise ValueError(f"ANTHROPIC_EFFORT must be one of {levels}, got {raw!r}.")
+    return raw
 
 
 def _timeout(raw: str) -> float:
