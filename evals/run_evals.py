@@ -124,6 +124,7 @@ def run_case(case: dict, client: MeteredClient, settings: Settings, db_path: Pat
                 "name": call.name,
                 "arguments": call.arguments,
                 "is_error": call.is_error,
+                "output": call.output,
             }
             for call in reply.tool_calls
         )

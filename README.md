@@ -134,7 +134,7 @@ uv run --locked python evals/run_evals.py --split dev --label baseline --max-cas
 * Each case runs in a new session with a new database
 * The run stops at the case limit or at the token limit and records the reason in `stop_reason`. The token limit is checked before every request, so a run can exceed it by at most one request
 * Three errors in a row also stop the run. Only the type and status code of an error are saved
-* The result is saved to `results/<date and time>_<label>.json` and rewritten after every case: model, effort, SDK version, commit hash, hashes of the prompt and of the cases, split, price used, and for every case the tool calls with their arguments, the replies, whether it escalated, the tokens and the latency, plus the aggregated metrics
+* The result is saved to `results/<date and time>_<label>.json` and rewritten after every case: model, effort, SDK version, commit hash, hashes of the prompt and of the cases, split, price used, and for every case the tool calls with their arguments, whether they failed and their output exactly as the model received it, the replies, whether it escalated, the tokens and the latency, plus the aggregated metrics
 * `ANTHROPIC_MODEL` and `ANTHROPIC_EFFORT` fix the model and the effort. When one is not set, the file records the default and marks it with `model_is_default` or `effort_is_default`
 
 ### When a change counts as an improvement

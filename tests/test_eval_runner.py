@@ -85,9 +85,14 @@ def test_the_result_file_has_every_field(run):
 
     [record] = result["cases"]
     assert record["status"] == "completed"
-    assert record["tool_calls"] == [
-        {"turn": 0, "name": "search_faq", "arguments": {"query": "hours"}, "is_error": False}
-    ]
+    [saved_call] = record["tool_calls"]
+    assert json.loads(saved_call.pop("output"))["found"] is True
+    assert saved_call == {
+        "turn": 0,
+        "name": "search_faq",
+        "arguments": {"query": "hours"},
+        "is_error": False,
+    }
     assert record["final_text"] == "We are open Monday to Friday."
     assert record["escalated"] is False
     assert record["usage"] == dict(zip(TOKEN_FIELDS, (200, 40, 0, 0)))
@@ -100,6 +105,25 @@ def test_the_result_file_has_every_field(run):
     assert metrics["tokens"]["total_tokens"] == 240
     assert metrics["cost_usd"] == pytest.approx((200 * 2 + 40 * 10) / 1_000_000)
     assert metrics["latency_s"]["p50"] is not None
+
+
+def test_every_tool_output_is_saved_as_the_model_received_it(run):
+    script = (
+        response(
+            tool_use("lookup_order", {"order_id": "TS10236"}),
+            tool_use("capture_lead", {"name": "A", "email": "bad", "inquiry": "q"}),
+        ),
+        response(text("It shipped. Please check your email address.")),
+    )
+
+    _, result, client = run([case("a")], *script)
+
+    sent = client.requests[1]["messages"][-1]["content"]
+    [record] = result["cases"]
+    assert [(c["output"], c["is_error"]) for c in record["tool_calls"]] == [
+        (block["content"], block.get("is_error", False)) for block in sent
+    ]
+    assert [c["is_error"] for c in record["tool_calls"]] == [False, True]
 
 
 def test_defaults_are_recorded_and_flagged(run):

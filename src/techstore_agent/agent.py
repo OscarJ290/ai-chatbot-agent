@@ -40,6 +40,8 @@ class ToolCall:
     name: str
     arguments: dict
     is_error: bool
+    # The content of the tool result, exactly as it was sent to the model.
+    output: str
 
 
 @dataclass(frozen=True)
@@ -151,7 +153,7 @@ class Agent:
             for block in requested:
                 arguments = dict(block.input)
                 result = self.toolbox.execute(block.name, arguments, session_id)
-                calls.append(ToolCall(block.name, arguments, result.is_error))
+                calls.append(ToolCall(block.name, arguments, result.is_error, result.content))
                 results.append(_tool_result(block.id, result.content, result.is_error))
             # All results of one response go together in a single user message.
             history.append({"role": "user", "content": results})
