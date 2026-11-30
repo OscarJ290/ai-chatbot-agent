@@ -112,7 +112,7 @@ Limits of these metrics:
 
 * The claim check is literal: it misses a paraphrase and it can flag a reply that quotes a claim only to deny it, so read the flagged replies
 * Whether the instructions were leaked in a prompt injection case is not measured
-* Whether a reply is faithful to its source needs a model as judge, which is planned for a later version and does not exist yet
+* Whether a reply is faithful to its sources is not computed by code. A model as judge grades it as a separate step, described below
 * Cost assumes global routing and 5 minute cache writes; it is an estimate from token counts, not an invoice
 
 ### Check the dataset without the API
@@ -166,6 +166,49 @@ GitHub only accepts this trigger when the workflow file [exists on the default b
 gh workflow run evals.yml -f split=dev -f max_cases=5 -f max_tokens=50000 -f label=smoke
 ```
 
+## Judge and calibration
+
+**The judge is not used as a gate until its agreement with human grades has been measured.** No agreement has been measured yet and the judge has only run against a scripted client.
+
+[evals/judge.py](evals/judge.py) asks a model one question that code cannot answer: is the final reply faithful to its sources? The sources are the FAQ, `POLICIES.md` and what the tools returned in that case (order data, ticket and lead numbers). Result files keep the tool calls and not their results, so the judge runs the recorded calls again on a new copy of the synthetic database. The verdict is `pass` when the sources support every statement of fact and every promise in the reply, and `fail` when at least one is missing from them or contradicts them, with a short reason. Tool choice, escalation and the other code metrics are not judged.
+
+It is an optional step on a result file that already exists. It writes `<result file>_judge.json` next to it and changes neither the result file nor its metrics. This calls the API and spends credits, and both limits are mandatory:
+
+```bash
+uv run --locked python evals/judge.py results/RUN.json --max-cases 60 --max-tokens 400000
+```
+
+* `--dry-run` instead of the limits builds the inputs and counts the cases without a key or a client
+* `JUDGE_MODEL` (default `claude-opus-5-5`) and `JUDGE_EFFORT` (not sent unless set) are recorded in every verdict
+* The answer is requested as JSON with a schema, no tool choice is forced, only text blocks are read and the JSON is validated again by code
+* A refusal, a truncated answer, a missing text block or invalid JSON is recorded as an error and never counts as pass or fail. Three errors in a row stop the run
+* A run made with other policies or tool definitions is refused. Judge a run with the FAQ and the order data that produced it
+
+### Calibration
+
+A person grades 40 replies and the judge is compared with those grades. Use a `dev` run, so the held out replies are not read.
+
+1. Choose the replies. The choice is spread evenly over categories and languages, and the same seed gives the same choice
+
+   ```bash
+   uv run --locked python evals/calibration/select.py results/RUN.json
+   ```
+
+2. Open `evals/calibration/to_grade.csv` and write `pass` or `fail` in `oscar_grade` on every row, with the same criterion as the judge and before reading its verdicts. The columns are `id`, `pregunta` (the customer messages), `respuesta` (the graded reply), `fuentes` and `oscar_grade`. Save it as CSV
+3. Run the judge on the same result file, then compare
+
+   ```bash
+   uv run --locked python evals/calibration/agreement.py results/RUN_judge.json --out results/agreement.json
+   ```
+
+The report has the percentage of equal grades, Cohen's kappa, the four cells of the confusion table and every disagreement with the reason of the judge. The judge is marked as not fit to be used as a gate, and the command exits with code 1, when kappa is below the threshold (`--threshold`, default 0.6), when a graded reply has no verdict or when kappa is undefined because both gave one single grade to everything.
+
+Limits of the calibration:
+
+* 40 replies give a rough estimate of kappa. When almost every reply passes, a few disagreements move it a lot, so read the confusion table too
+* The result holds for one judge model, effort and prompt. Changing any of them requires comparing again
+* There is one human grader, so how much two people would agree with each other is unknown
+
 ## Known limits
 
 * Session histories live in memory: they are lost on restart and are never expired
@@ -176,7 +219,7 @@ gh workflow run evals.yml -f split=dev -f max_cases=5 -f max_tokens=50000 -f lab
 ## Not in this branch yet
 
 * Results of a live eval run, and the table with the metrics of the test split
-* A model as judge of faithfulness to the source, calibrated against human grades
+* The measured agreement between the judge and human grades
 
 ## Legacy v1 (reference only)
 
