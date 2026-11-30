@@ -1,0 +1,23 @@
+{
+  "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
+  "retrieved": "2026-11-29",
+  "currency": "USD",
+  "unit": "per million tokens",
+  "notes": "Claude API global routing at standard speed, from the Model pricing table. US only inference multiplies every category by 1.1 and is not applied. Batch discounts are not applied. Models that are not listed here get no cost, only token counts.",
+  "models": {
+    "claude-sonnet-5-5": {
+      "input": 2.0,
+      "output": 10.0,
+      "cache_write_5m": 2.5,
+      "cache_write_1h": 4.0,
+      "cache_read": 0.1
+    },
+    "claude-opus-5-5": {
+      "input": 4.0,
+      "output": 20.0,
+      "cache_write_5m": 5.0,
+      "cache_write_1h": 8.0,
+      "cache_read": 0.2
+    }
+  }
+}
