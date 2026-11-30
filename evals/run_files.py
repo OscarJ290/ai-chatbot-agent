@@ -83,6 +83,14 @@ def warnings_for(named: list[tuple[str, dict]]) -> list[str]:
     return found
 
 
+def error_record(failure: Exception) -> dict:
+    """No message: it can name the account, and result files are published."""
+    return {
+        "type": type(failure).__name__,
+        "status_code": getattr(failure, "status_code", None),
+    }
+
+
 def prompt_fingerprint(policies_path: Path) -> str:
     """A hash of the system prompt and the tool definitions of the agent."""
     prompt = json.dumps(

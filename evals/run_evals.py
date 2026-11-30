@@ -22,6 +22,7 @@ from dataset import CASES_PATH, SPLITS, DatasetError, counts, fingerprint, load_
 from metrics import TOKEN_FIELDS, aggregate, flat, load_pricing, price_for, score_case
 from run_files import (
     SCHEMA_VERSION,
+    error_record,
     git_state,
     new_file,
     positive,
@@ -111,12 +112,8 @@ def run_case(case: dict, client: MeteredClient, settings: Settings, db_path: Pat
         except TokenLimitReached:
             status = "token_limit"
         except Exception as failure:
-            # No message: it can name the account, and result files are published.
             status = "error"
-            error = {
-                "type": type(failure).__name__,
-                "status_code": getattr(failure, "status_code", None),
-            }
+            error = error_record(failure)
         finally:
             elapsed += time.perf_counter() - started
         if status != "completed":
