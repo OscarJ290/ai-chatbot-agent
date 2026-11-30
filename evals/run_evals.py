@@ -5,11 +5,9 @@ dataset and counts cases: it creates no client and calls nothing.
 """
 
 import argparse
-import hashlib
 import json
 import os
 import re
-import subprocess
 import sys
 import tempfile
 import time
@@ -22,12 +20,20 @@ import anthropic
 
 from dataset import CASES_PATH, SPLITS, DatasetError, counts, fingerprint, load_cases, select_split
 from metrics import TOKEN_FIELDS, aggregate, flat, load_pricing, price_for, score_case
-from run_files import SCHEMA_VERSION
+from run_files import (
+    SCHEMA_VERSION,
+    git_state,
+    new_file,
+    positive,
+    prompt_fingerprint,
+    save_json,
+    stamp,
+)
 from techstore_agent.agent import Agent
 from techstore_agent.config import REPO_ROOT, Settings
 from techstore_agent.db import init_db
 from techstore_agent.prompts import build_system_prompt
-from techstore_agent.tools import TOOL_DEFINITIONS, Toolbox
+from techstore_agent.tools import Toolbox
 
 RESULTS_DIR = REPO_ROOT / "results"
 # The label becomes part of a file name.
@@ -175,16 +181,12 @@ def run(
     selected = in_split[:max_cases]
     metered = MeteredClient(client, max_tokens)
     price = price_for(settings.model, load_pricing())
-    prompt = json.dumps(
-        {"system": build_system_prompt(settings.policies_path), "tools": TOOL_DEFINITIONS},
-        sort_keys=True,
-    )
-    commit, dirty = _git_state()
+    commit, dirty = git_state()
     started = datetime.now(UTC)
     result = {
         "schema_version": SCHEMA_VERSION,
         "run_id": uuid.uuid4().hex,
-        "started_at": _stamp(started),
+        "started_at": stamp(started),
         "finished_at": None,
         "prompt_label": label,
         "split": split,
@@ -196,7 +198,7 @@ def run(
         "sdk": {"name": "anthropic", "version": anthropic.__version__},
         "commit": commit,
         "uncommitted_changes": dirty,
-        "prompt_sha256": hashlib.sha256(prompt.encode("utf-8")).hexdigest(),
+        "prompt_sha256": prompt_fingerprint(settings.policies_path),
         "dataset_sha256": fingerprint(in_split),
         "limits": {"max_cases": max_cases, "max_tokens": max_tokens},
         "split_cases": len(in_split),
@@ -207,8 +209,8 @@ def run(
         "metrics": aggregate([], price),
         "cases": [],
     }
-    path = _new_file(results_dir, f"{started:%Y-%m-%dT%H%M%SZ}_{label}")
-    _save(path, result)
+    path = new_file(results_dir, f"{started:%Y-%m-%dT%H%M%SZ}_{label}")
+    save_json(path, result)
 
     errors_in_a_row = 0
     stop_reason = None
@@ -222,7 +224,7 @@ def run(
             result["not_run"].remove(case["id"])
             result["response_models"] = sorted(metered.response_models)
             result["metrics"] = aggregate(result["cases"], price)
-            _save(path, result)
+            save_json(path, result)
             report(
                 f"{number + 1}/{len(selected)} {case['id']}: {_outcome(record)}, "
                 f"{metered.total_tokens} tokens so far"
@@ -240,11 +242,11 @@ def run(
     finished = [record for record in result["cases"] if record["status"] == "completed"]
     complete = len(finished) == len(in_split)
     result.update(
-        finished_at=_stamp(datetime.now(UTC)),
+        finished_at=stamp(datetime.now(UTC)),
         status="complete" if complete else "incomplete",
         stop_reason=stop_reason,
     )
-    _save(path, result)
+    save_json(path, result)
     return path, result
 
 
@@ -257,8 +259,8 @@ def main(
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--split", choices=SPLITS)
     parser.add_argument("--label", help="Name of the prompt version, used in the file name")
-    parser.add_argument("--max-cases", type=_positive, help="Stop after this many cases")
-    parser.add_argument("--max-tokens", type=_positive, help="Stop at this many total tokens")
+    parser.add_argument("--max-cases", type=positive, help="Stop after this many cases")
+    parser.add_argument("--max-tokens", type=positive, help="Stop at this many total tokens")
     parser.add_argument("--cases", type=Path, default=CASES_PATH)
     parser.add_argument("--results-dir", type=Path, default=RESULTS_DIR)
     parser.add_argument("--dry-run", action="store_true", help="Validate and count, no API call")
@@ -319,57 +321,6 @@ def _outcome(record: dict) -> str:
     if record["status"] == "error":
         return f"error {record['error']['type']}"
     return "token limit"
-
-
-def _positive(raw: str) -> int:
-    value = int(raw)
-    if value < 1:
-        raise argparse.ArgumentTypeError("must be a positive integer")
-    return value
-
-
-def _stamp(moment: datetime) -> str:
-    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def _git_state() -> tuple[str | None, bool | None]:
-    """The commit hash and whether tracked files differ from it."""
-
-    def git(*arguments: str) -> str:
-        return subprocess.run(
-            ["git", "-C", str(REPO_ROOT), *arguments],
-            capture_output=True,
-            check=True,
-            encoding="utf-8",
-        ).stdout.strip()
-
-    try:
-        return git("rev-parse", "HEAD"), bool(git("status", "--porcelain", "-uno"))
-    except (OSError, subprocess.CalledProcessError):
-        return None, None
-
-
-def _new_file(folder: Path, stem: str) -> Path:
-    """Reserve a file name that no earlier run is using."""
-    folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"{stem}.json"
-    number = 1
-    while True:
-        try:
-            path.touch(exist_ok=False)
-            return path
-        except FileExistsError:
-            number += 1
-            path = folder / f"{stem}_{number}.json"
-
-
-def _save(path: Path, result: dict) -> None:
-    """Replace the file in one step, so an interrupted run leaves valid JSON."""
-    draft = path.with_suffix(".tmp")
-    draft.write_text(
-        json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"
-    )
-    draft.replace(path)
 
 
 if __name__ == "__main__":
