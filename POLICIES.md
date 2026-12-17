@@ -1,6 +1,6 @@
 # TechStore MX customer service policies
 
-> **Status: DRAFT, pending owner review.** TechStore MX is a fictional store and every policy here is invented for this project.
+> TechStore MX is a fictional store and every policy here is invented for this project. Reviewed and approved by the owner on 17 Dec 2026.
 
 The agent reads this file when it starts and includes it in its system prompt.
 
