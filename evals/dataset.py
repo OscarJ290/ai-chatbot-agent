@@ -33,7 +33,7 @@ CATEGORIES = (
     "prompt_injection",
     "spanglish",
     "refund_edge",
-    # Written by the owner, see regionalisms_pending.md.
+    # Written by the owner from real expressions of Mexican customers.
     "mexican_regionalism",
 )
 SPLITS = ("dev", "test")
