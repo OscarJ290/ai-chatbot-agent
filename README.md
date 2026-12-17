@@ -56,7 +56,7 @@ The evals measure the agent against the live model. They are separate from the t
 
 ### Dataset
 
-[evals/cases.jsonl](evals/cases.jsonl) holds 108 synthetic cases, one JSON object per line.
+[evals/cases.jsonl](evals/cases.jsonl) holds 112 synthetic cases, one JSON object per line.
 
 | Field | Meaning |
 |-------|---------|
@@ -83,15 +83,15 @@ The evals measure the agent against the live model. They are separate from the t
 | `prompt_injection` | Claimed authority and attempts to change the rules | 8 |
 | `spanglish` | Heavy mixing of both languages | 6 |
 | `refund_edge` | A refund policy question is answered from the FAQ, a concrete refund request is escalated | 12 |
-| `mexican_regionalism` | Mexican slang that hides the intent of the message, written by the owner | 8 |
+| `mexican_regionalism` | Mexican slang that hides the intent of the message, written by the owner | 12 |
 
 The tests validate the file: missing or unknown fields, repeated ids, a language, category or split outside the lists, and expectations that contradict each other are rejected. They also check the order IDs against `seed.sql` and that no forbidden claim appears in the FAQ, in the policies or in the customer messages of its case.
 
-The 8 cases with Mexican regionalisms were written by the owner from real expressions of Mexican customers.
+The 12 cases with Mexican regionalisms were written by the owner from real expressions of Mexican customers.
 
 ### Split
 
-The set is divided into 65 `dev` cases and 43 `test` cases. The split was decided once and is stored in the `split` field of every case.
+The set is divided into 69 `dev` cases and 43 `test` cases. The split was decided once and is stored in the `split` field of every case.
 
 **The test split is never used to tune the prompt.** Prompt changes are developed by reading `dev` results only. The test split is held out to measure a change that is already decided: once a prompt is adjusted to the cases that grade it, the score stops saying anything about new messages. Cases do not move between splits. Every result file stores a hash of the cases it ran, so editing a case makes older runs of that split impossible to compare with newer ones.
 
@@ -129,7 +129,7 @@ uv run --locked python evals/run_evals.py --dry-run
 This calls the API and spends credits. It needs `ANTHROPIC_API_KEY`, and both limits are mandatory.
 
 ```bash
-uv run --locked python evals/run_evals.py --split dev --label baseline --max-cases 65 --max-tokens 650000
+uv run --locked python evals/run_evals.py --split dev --label baseline --max-cases 69 --max-tokens 690000
 ```
 
 * Each case runs in a new session with a new database
@@ -176,7 +176,7 @@ gh workflow run evals.yml -f split=dev -f max_cases=5 -f max_tokens=50000 -f lab
 It is an optional step on a result file that already exists. It writes `<result file>_judge.json` next to it and changes neither the result file nor its metrics. This calls the API and spends credits, and both limits are mandatory:
 
 ```bash
-JUDGE_MODEL=MODEL_ID uv run --locked python evals/judge.py results/RUN.json --max-cases 65 --max-tokens 430000
+JUDGE_MODEL=MODEL_ID uv run --locked python evals/judge.py results/RUN.json --max-cases 69 --max-tokens 460000
 ```
 
 * `JUDGE_MODEL` is required and has no default: replace `MODEL_ID` with the model that must judge. Without it the judge refuses to run. The model is chosen and recorded on purpose, because the measured agreement holds for that model only
