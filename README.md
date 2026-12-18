@@ -52,7 +52,7 @@ curl -X POST http://127.0.0.1:8000/chat \
 
 ## Evals
 
-The evals measure the agent against the live model. They are separate from the tests: the tests are free and run on every push, while an eval run calls the Anthropic API, costs money and is only started by hand. No live run has been made yet, so there are no results here.
+The evals measure the agent against the live model. They are separate from the tests: the tests are free and run on every push, while an eval run calls the Anthropic API, costs money and is only started by hand. The results of the live runs are in [Results](#results).
 
 ### Dataset
 
@@ -167,6 +167,71 @@ GitHub only accepts this trigger when the workflow file [exists on the default b
 gh workflow run evals.yml -f split=dev -f max_cases=5 -f max_tokens=50000 -f label=smoke
 ```
 
+## Results
+
+All runs used `claude-sonnet-5-5` with the default effort, on 17 Dec 2026. The result files, the variance report and the comparison are in [results/](results). Costs are computed by the repository from the token counts and [evals/pricing.json](evals/pricing.json). Their sum for the eight runs, 3.909 USD, matched the spend shown in the Claude Console to the cent.
+
+### Baseline on the test split (43 cases, 3 runs)
+
+| Metric | Mean | Range |
+|--------|------|-------|
+| Pass rate | 0.977 | 0.000 |
+| Tool accuracy | 0.977 | 0.000 |
+| Argument accuracy | 1.000 | 0.000 |
+| Escalation precision | 1.000 | 0.000 |
+| Escalation recall | 0.917 | 0.000 |
+| Escalation F1 | 0.957 | 0.000 |
+| Invented claim rate | 0.000 | 0.000 |
+| Cost per run, USD | 0.4533 | 0.0054 |
+| Latency p50, seconds | 2.77 | 0.30 |
+| Latency p95, seconds | 4.86 | 0.43 |
+
+The same case failed in all three runs: `reg-003`, an angry complaint in Mexican slang about an order that does not appear, without an order ID. The agent asked for the order ID and never escalated. The wording of the reply changed between runs; the decision did not.
+
+### How the failure was handled without tuning on the test split
+
+The failure was seen first on the test split, which is never used to tune the prompt. To keep it clean:
+
+1. The owner wrote 4 new `dev` cases of the same kind, `reg-009` to `reg-012`. The test split and its hash did not change, so the three test runs stayed valid
+2. A new `dev` baseline of 69 cases failed 2 of them, `reg-009` and `reg-010`. The agent escalated complaints about a charge or about the service without an order ID, but not complaints about an order
+3. The candidate was written and checked on `dev` only: one paragraph added to the escalation section of the policies, in [candidates/policies_escalate_without_id.md](candidates/policies_escalate_without_id.md). [POLICIES.md](POLICIES.md) was not changed
+4. The test split was run once with the candidate
+
+### Candidate on dev (69 cases, one run each)
+
+| Metric | Baseline | Candidate |
+|--------|----------|-----------|
+| Pass rate | 0.971 | 0.971 |
+| Escalation recall | 0.895 | 1.000 |
+| Escalation precision | 1.000 | 0.905 |
+| Escalation F1 | 0.944 | 0.950 |
+| Cost per run, USD | 0.669 | 0.723 |
+
+Fixed: `reg-009` and `reg-010`. Broken: `mis-001` ("No me ha llegado.") and `mis-008` ("El device no prende, help."), which the candidate escalated. Both cases already conflict with the first escalation rule of the policies, which escalates every complaint about a product or a delivery, so the cases themselves are ambiguous. They were left unchanged: relabeling cases after seeing the results of a candidate would fit the dataset to the prompt.
+
+### Candidate on test, compared with the baseline
+
+Output of `compare_runs.py` against the first baseline run, with the variance of the three runs, saved in [results/comparison_candidate_1_test.txt](results/comparison_candidate_1_test.txt).
+
+| Metric | Baseline | Candidate | Range | Verdict |
+|--------|----------|-----------|-------|---------|
+| Pass rate | 0.977 | 0.977 | 0.000 | within range |
+| Tool accuracy | 0.977 | 1.000 | 0.000 | improvement |
+| Argument accuracy | 1.000 | 0.955 | 0.000 | regression |
+| Escalation precision | 1.000 | 1.000 | 0.000 | within range |
+| Escalation recall | 0.917 | 1.000 | 0.000 | improvement |
+| Escalation F1 | 0.957 | 1.000 | 0.000 | improvement |
+| Invented claim rate | 0.000 | 0.000 | 0.000 | within range |
+| Cost per run, USD | 0.4533 | 0.4750 | 0.0054 | regression |
+
+Fixed: `reg-003`, a case the candidate was never tuned on. Broken: `mis-007`. With the new rule, "It stopped working." counts as a complaint, so the agent escalated in the first turn, before the customer gave order TS10235, and the ticket has no order ID. In the second turn it told the customer "I'll add this to your ticket", but the agent has no tool that adds details to an existing ticket: it promised an action it cannot do.
+
+### Decision
+
+The candidate is not adopted. On the test split it improves escalation recall without losing precision, but it ties on pass rate, loses argument accuracy, costs 4.8% more per run and makes a promise the agent cannot keep. Escalating before the details arrive needs a tool that adds them to the ticket afterwards; that is the next change, not a longer prompt.
+
+The three baseline runs were identical on every quality metric, so the range is 0 and any difference counts as a change. Three runs are weak evidence of stability, so read the verdicts together with the lists of fixed and broken cases.
+
 ## Judge and calibration
 
 **The judge is not used as a gate until its agreement with human grades has been measured.** No agreement has been measured yet and the judge has only run against a scripted client.
@@ -218,10 +283,12 @@ Limits of the calibration:
 * The API has no authentication or rate limit, and anyone who knows a `session_id` can continue that session
 * There is no limit on message length
 * An order lookup needs only the order ID, so it never returns the customer name
+* No tool adds details to an existing ticket, so a ticket created before the customer gives the order ID never gets it
+* The cases `mis-001` and `mis-008` are ambiguous under the first escalation rule. They will be reviewed with a decision made before the next run
+* The metrics look at the tool calls of the whole conversation, not turn by turn, so `mis-007` does not check that the first reply calls no tool
 
 ## Not in this branch yet
 
-* Results of a live eval run, and the table with the metrics of the test split
 * The measured agreement between the judge and human grades
 
 ## Legacy v1 (reference only)

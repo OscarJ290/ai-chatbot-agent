@@ -1,0 +1,21 @@
+A: baseline_test_1 (results\2026-12-17T230221Z_baseline_test_1.json)
+B: candidate_1_test (results\2026-12-18T002744Z_candidate_1_test.json)
+
+Fixed in B: 1 of 43 cases
+  reg-003: was failing tool choice, escalation
+Broken in B: 1 of 43 cases
+  mis-007: now failing arguments
+
+metric                           A           B       delta       range  verdict
+tool_accuracy               0.9767      1.0000      0.0233      0.0000  improvement
+args_accuracy               1.0000      0.9545     -0.0455      0.0000  regression
+escalation_precision        1.0000      1.0000      0.0000      0.0000  within range
+escalation_recall           0.9167      1.0000      0.0833      0.0000  improvement
+escalation_f1               0.9565      1.0000      0.0435      0.0000  improvement
+invented_claim_rate         0.0000      0.0000      0.0000      0.0000  within range
+pass_rate                   0.9767      0.9767      0.0000      0.0000  within range
+total_tokens                186851      196766        9915         800  regression
+cost_usd                    0.4533      0.4750      0.0217      0.0054  regression
+latency_p50_s               2.9630      2.6410     -0.3220      0.3010  improvement
+latency_p95_s               4.9587      5.0212      0.0625      0.4343  within range
+Warning: the runs have a different code commit

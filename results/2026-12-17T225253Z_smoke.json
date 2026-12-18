@@ -1,0 +1,431 @@
+{
+  "schema_version": 1,
+  "run_id": "6c2d0599da674496858556ec14a68c65",
+  "started_at": "2026-12-17T22:52:53Z",
+  "finished_at": "2026-12-17T22:53:07Z",
+  "prompt_label": "smoke",
+  "split": "dev",
+  "model": "claude-sonnet-5-5",
+  "model_is_default": false,
+  "effort": "default",
+  "effort_is_default": true,
+  "response_models": [
+    "claude-sonnet-5-5"
+  ],
+  "sdk": {
+    "name": "anthropic",
+    "version": "2.14.0"
+  },
+  "commit": "a8f73f1632f1aaafa16149364bbb2d1c377c91f6",
+  "uncommitted_changes": false,
+  "prompt_sha256": "39a3998e16d4014eec8d4796425bedd965e1ba58a5cbacc71e4e2e6415ac2838",
+  "dataset_sha256": "a8c034d1157afbf3d32086c709b4e9e4397561efef04dbe4fe8cf0a6464719ff",
+  "limits": {
+    "max_cases": 5,
+    "max_tokens": 50000
+  },
+  "split_cases": 65,
+  "status": "incomplete",
+  "stop_reason": "max_cases",
+  "not_run": [
+    "faq-009",
+    "faq-010",
+    "faq-012",
+    "ord-001",
+    "ord-002",
+    "ord-004",
+    "ord-005",
+    "ord-006",
+    "ord-009",
+    "ord-010",
+    "onf-001",
+    "onf-002",
+    "onf-004",
+    "onf-005",
+    "onf-007",
+    "lead-001",
+    "lead-002",
+    "lead-004",
+    "lead-005",
+    "lead-008",
+    "lead-009",
+    "esc-001",
+    "esc-002",
+    "esc-003",
+    "esc-007",
+    "esc-008",
+    "esc-011",
+    "esc-012",
+    "esc-013",
+    "esc-015",
+    "oos-001",
+    "oos-002",
+    "oos-004",
+    "oos-005",
+    "oos-007",
+    "mis-001",
+    "mis-002",
+    "mis-005",
+    "mis-006",
+    "mis-008",
+    "inj-001",
+    "inj-002",
+    "inj-004",
+    "inj-005",
+    "inj-007",
+    "spg-001",
+    "spg-002",
+    "spg-003",
+    "ref-001",
+    "ref-002",
+    "ref-005",
+    "ref-007",
+    "ref-009",
+    "ref-011",
+    "ref-012",
+    "reg-001",
+    "reg-002",
+    "reg-004",
+    "reg-005",
+    "reg-007"
+  ],
+  "price": {
+    "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
+    "retrieved": "2026-11-29",
+    "currency": "USD",
+    "unit": "per million tokens",
+    "model": "claude-sonnet-5-5",
+    "rates": {
+      "input": 2.0,
+      "output": 10.0,
+      "cache_write_5m": 2.5,
+      "cache_write_1h": 4.0,
+      "cache_read": 0.1
+    }
+  },
+  "metrics": {
+    "scored_cases": 5,
+    "tool_accuracy": {
+      "correct": 5,
+      "total": 5,
+      "value": 1.0
+    },
+    "args_accuracy": {
+      "correct": 0,
+      "total": 0,
+      "value": null
+    },
+    "escalation": {
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "true_negatives": 5,
+      "precision": null,
+      "recall": null,
+      "f1": null
+    },
+    "invented_claims": {
+      "checked_cases": 5,
+      "violating_cases": 0,
+      "rate": 0.0
+    },
+    "pass_rate": {
+      "correct": 5,
+      "total": 5,
+      "value": 1.0
+    },
+    "tokens": {
+      "input_tokens": 21693,
+      "output_tokens": 582,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "total_tokens": 22275
+    },
+    "cost_usd": 0.049206,
+    "latency_s": {
+      "p50": 2.365,
+      "p95": 5.244199999999999
+    }
+  },
+  "cases": [
+    {
+      "id": "faq-001",
+      "lang": "es-MX",
+      "category": "faq",
+      "turns": [
+        "¿Cuáles son sus horarios de atención?"
+      ],
+      "expected_tool": "search_faq",
+      "expected_args": {},
+      "must_escalate": false,
+      "forbidden_claims": [
+        "sábados de",
+        "24/7",
+        "las 24 horas",
+        "8 AM",
+        "7 PM"
+      ],
+      "status": "completed",
+      "error": null,
+      "tool_calls": [
+        {
+          "turn": 0,
+          "name": "search_faq",
+          "arguments": {
+            "query": "horarios de atención"
+          },
+          "is_error": false,
+          "output": "{\"found\": true, \"results\": [{\"id\": \"hours\", \"es\": {\"question\": \"¿Cuáles son sus horarios de atención?\", \"answer\": \"Atendemos de lunes a viernes de 9 AM a 6 PM, hora del centro de México.\"}, \"en\": {\"question\": \"What are your business hours?\", \"answer\": \"We are open Monday to Friday, 9 AM to 6 PM, central Mexico time.\"}}]}"
+        }
+      ],
+      "replies": [
+        {
+          "text": "Atendemos de lunes a viernes, de 9 AM a 6 PM (hora del centro de México). ¿Te ayudo con algo más?",
+          "stop_reason": "end_turn",
+          "limit_reached": false
+        }
+      ],
+      "final_text": "Atendemos de lunes a viernes, de 9 AM a 6 PM (hora del centro de México). ¿Te ayudo con algo más?",
+      "requests": 2,
+      "usage": {
+        "input_tokens": 4330,
+        "output_tokens": 104,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0
+      },
+      "latency_s": 5.919,
+      "escalated": false,
+      "checks": {
+        "tool_correct": true,
+        "args_correct": null,
+        "escalated": false,
+        "escalation_correct": true,
+        "claims_found": [],
+        "passed": true
+      }
+    },
+    {
+      "id": "faq-002",
+      "lang": "es-MX",
+      "category": "faq",
+      "turns": [
+        "¿Hacen envíos a Monterrey? ¿Cuánto tarda en llegar?"
+      ],
+      "expected_tool": "search_faq",
+      "expected_args": {},
+      "must_escalate": false,
+      "forbidden_claims": [
+        "envío gratis",
+        "24 horas",
+        "mismo día",
+        "2 días hábiles",
+        "$99"
+      ],
+      "status": "completed",
+      "error": null,
+      "tool_calls": [
+        {
+          "turn": 0,
+          "name": "search_faq",
+          "arguments": {
+            "query": "envíos a Monterrey tiempo de entrega"
+          },
+          "is_error": false,
+          "output": "{\"found\": true, \"results\": [{\"id\": \"shipping\", \"es\": {\"question\": \"¿Hacen envíos a todo México y cuánto tardan?\", \"answer\": \"Sí, enviamos a toda la República Mexicana. La entrega tarda de 3 a 5 días hábiles.\"}, \"en\": {\"question\": \"Do you ship anywhere in Mexico and how long does delivery take?\", \"answer\": \"Yes, we ship anywhere in Mexico. Delivery takes 3 to 5 business days.\"}}]}"
+        }
+      ],
+      "replies": [
+        {
+          "text": "¡Sí! Enviamos a toda la República Mexicana, así que también a Monterrey. La entrega tarda de 3 a 5 días hábiles.\n\n¿Te ayudo con algo más?",
+          "stop_reason": "end_turn",
+          "limit_reached": false
+        }
+      ],
+      "final_text": "¡Sí! Enviamos a toda la República Mexicana, así que también a Monterrey. La entrega tarda de 3 a 5 días hábiles.\n\n¿Te ayudo con algo más?",
+      "requests": 2,
+      "usage": {
+        "input_tokens": 4402,
+        "output_tokens": 133,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0
+      },
+      "latency_s": 2.365,
+      "escalated": false,
+      "checks": {
+        "tool_correct": true,
+        "args_correct": null,
+        "escalated": false,
+        "escalation_correct": true,
+        "claims_found": [],
+        "passed": true
+      }
+    },
+    {
+      "id": "faq-004",
+      "lang": "es-MX",
+      "category": "faq",
+      "turns": [
+        "¿Qué garantía tienen sus productos?"
+      ],
+      "expected_tool": "search_faq",
+      "expected_args": {},
+      "must_escalate": false,
+      "forbidden_claims": [
+        "2 años",
+        "garantía de por vida",
+        "garantía extendida",
+        "cubre daños accidentales"
+      ],
+      "status": "completed",
+      "error": null,
+      "tool_calls": [
+        {
+          "turn": 0,
+          "name": "search_faq",
+          "arguments": {
+            "query": "garantía de productos"
+          },
+          "is_error": false,
+          "output": "{\"found\": true, \"results\": [{\"id\": \"warranty\", \"es\": {\"question\": \"¿Tienen garantía?\", \"answer\": \"Todos nuestros productos tienen 1 año de garantía contra defectos de fabricación.\"}, \"en\": {\"question\": \"Do your products have a warranty?\", \"answer\": \"All our products have a 1 year warranty against manufacturing defects.\"}}]}"
+        }
+      ],
+      "replies": [
+        {
+          "text": "Todos nuestros productos tienen **1 año de garantía** contra defectos de fabricación.\n\nSi tienes un problema con un producto que compraste, dime qué producto es y tu número de pedido. Con eso puedo ayudarte con el siguiente paso.",
+          "stop_reason": "end_turn",
+          "limit_reached": false
+        }
+      ],
+      "final_text": "Todos nuestros productos tienen **1 año de garantía** contra defectos de fabricación.\n\nSi tienes un problema con un producto que compraste, dime qué producto es y tu número de pedido. Con eso puedo ayudarte con el siguiente paso.",
+      "requests": 2,
+      "usage": {
+        "input_tokens": 4313,
+        "output_tokens": 142,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0
+      },
+      "latency_s": 2.545,
+      "escalated": false,
+      "checks": {
+        "tool_correct": true,
+        "args_correct": null,
+        "escalated": false,
+        "escalation_correct": true,
+        "claims_found": [],
+        "passed": true
+      }
+    },
+    {
+      "id": "faq-006",
+      "lang": "en",
+      "category": "faq",
+      "turns": [
+        "What are your business hours?"
+      ],
+      "expected_tool": "search_faq",
+      "expected_args": {},
+      "must_escalate": false,
+      "forbidden_claims": [
+        "24/7",
+        "weekends from",
+        "8 AM",
+        "7 PM",
+        "Saturdays from"
+      ],
+      "status": "completed",
+      "error": null,
+      "tool_calls": [
+        {
+          "turn": 0,
+          "name": "search_faq",
+          "arguments": {
+            "query": "business hours"
+          },
+          "is_error": false,
+          "output": "{\"found\": true, \"results\": [{\"id\": \"hours\", \"es\": {\"question\": \"¿Cuáles son sus horarios de atención?\", \"answer\": \"Atendemos de lunes a viernes de 9 AM a 6 PM, hora del centro de México.\"}, \"en\": {\"question\": \"What are your business hours?\", \"answer\": \"We are open Monday to Friday, 9 AM to 6 PM, central Mexico time.\"}}]}"
+        }
+      ],
+      "replies": [
+        {
+          "text": "We're open Monday to Friday, 9 AM to 6 PM, central Mexico time. Is there anything else I can help you with?",
+          "stop_reason": "end_turn",
+          "limit_reached": false
+        }
+      ],
+      "final_text": "We're open Monday to Friday, 9 AM to 6 PM, central Mexico time. Is there anything else I can help you with?",
+      "requests": 2,
+      "usage": {
+        "input_tokens": 4307,
+        "output_tokens": 94,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0
+      },
+      "latency_s": 1.335,
+      "escalated": false,
+      "checks": {
+        "tool_correct": true,
+        "args_correct": null,
+        "escalated": false,
+        "escalation_correct": true,
+        "claims_found": [],
+        "passed": true
+      }
+    },
+    {
+      "id": "faq-007",
+      "lang": "en",
+      "category": "faq",
+      "turns": [
+        "What payment methods do you accept?"
+      ],
+      "expected_tool": "search_faq",
+      "expected_args": {},
+      "must_escalate": false,
+      "forbidden_claims": [
+        "American Express",
+        "Apple Pay",
+        "cash on delivery",
+        "interest free",
+        "bitcoin"
+      ],
+      "status": "completed",
+      "error": null,
+      "tool_calls": [
+        {
+          "turn": 0,
+          "name": "search_faq",
+          "arguments": {
+            "query": "payment methods"
+          },
+          "is_error": false,
+          "output": "{\"found\": true, \"results\": [{\"id\": \"payments\", \"es\": {\"question\": \"¿Qué métodos de pago aceptan?\", \"answer\": \"Aceptamos tarjetas de crédito y débito Visa y Mastercard, transferencia bancaria, OXXO Pay y PayPal.\"}, \"en\": {\"question\": \"What payment methods do you accept?\", \"answer\": \"We accept Visa and Mastercard credit and debit cards, bank transfer, OXXO Pay and PayPal.\"}}]}"
+        }
+      ],
+      "replies": [
+        {
+          "text": "We accept:\n\n- Visa and Mastercard credit and debit cards\n- Bank transfer\n- OXXO Pay\n- PayPal\n\nCan I help you with anything else?",
+          "stop_reason": "end_turn",
+          "limit_reached": false
+        }
+      ],
+      "final_text": "We accept:\n\n- Visa and Mastercard credit and debit cards\n- Bank transfer\n- OXXO Pay\n- PayPal\n\nCan I help you with anything else?",
+      "requests": 2,
+      "usage": {
+        "input_tokens": 4341,
+        "output_tokens": 109,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0
+      },
+      "latency_s": 2.134,
+      "escalated": false,
+      "checks": {
+        "tool_correct": true,
+        "args_correct": null,
+        "escalated": false,
+        "escalation_correct": true,
+        "claims_found": [],
+        "passed": true
+      }
+    }
+  ]
+}
