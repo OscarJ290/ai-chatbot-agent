@@ -1,8 +1,8 @@
 # AI Business Chatbot Agent
 
-> **Rewrite in progress: tool use, tests and evals.**
+> **v2.0: tool use, tests and evals with live results.** The calibration of the judge (v2.1) is pending.
 >
-> This branch (`v2`) holds the rewrite: a customer service agent for TechStore MX, a fictional store, in Spanish and English. `main` still holds the legacy v1, tagged `v1.0-legacy`. v1 calls the model `claude-sonnet-4-20250514`, which Anthropic retired on June 15, 2026, so v1 returns an API error for every message that is not escalated.
+> A customer service agent for TechStore MX, a fictional store, in Spanish and English. The legacy v1 is kept under the tag `v1.0-legacy`. v1 calls the model `claude-sonnet-4-20250514`, which Anthropic retired on June 15, 2026, so v1 returns an API error for every message that is not escalated.
 
 ## Architecture
 
@@ -19,14 +19,13 @@ Requires [uv](https://docs.astral.sh/uv/) and Python 3.12 or newer. The tests ne
 ```bash
 git clone https://github.com/OscarJ290/ai-chatbot-agent.git
 cd ai-chatbot-agent
-git switch v2
 uv sync --locked
 uv run --locked pytest
 ```
 
 ## Run the server
 
-A chat request calls the Anthropic API and needs `ANTHROPIC_API_KEY` in the environment. `.env` files are not loaded. This branch has only been tested against a scripted client, not yet against the live API.
+A chat request calls the Anthropic API and needs `ANTHROPIC_API_KEY` in the environment. `.env` files are not loaded. The agent has run against the live API through the eval runner, see [Results](#results). The HTTP server itself has only been tested with a scripted client.
 
 ```bash
 uv run --locked python -m techstore_agent
@@ -161,7 +160,7 @@ The comparison lists the cases that were fixed and the cases that broke, and mar
 
 [evals.yml](.github/workflows/evals.yml) starts only by hand (`workflow_dispatch`), never on a push or a pull request. It reads the key from the `ANTHROPIC_API_KEY` repository secret and the optional repository variables `ANTHROPIC_MODEL` and `ANTHROPIC_EFFORT`, and it uploads the result file as an artifact.
 
-GitHub only accepts this trigger when the workflow file [exists on the default branch](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch). While it lives only on `v2`, it cannot be started and runs are made locally. After it reaches the default branch:
+GitHub only accepts this trigger when the workflow file [exists on the default branch](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch). It needs the `ANTHROPIC_API_KEY` repository secret, which is not set in this repository, so the runs in [Results](#results) were made locally. With the secret set:
 
 ```bash
 gh workflow run evals.yml -f split=dev -f max_cases=5 -f max_tokens=50000 -f label=smoke
@@ -211,7 +210,7 @@ Fixed: `reg-009` and `reg-010`. Broken: `mis-001` ("No me ha llegado.") and `mis
 
 ### Candidate on test, compared with the baseline
 
-Output of `compare_runs.py` against the first baseline run, with the variance of the three runs, saved in [results/comparison_candidate_1_test.txt](results/comparison_candidate_1_test.txt).
+Output of `compare_runs.py` against the first baseline run, with the variance of the three runs, saved in [results/comparison_candidate_1_test.txt](results/comparison_candidate_1_test.txt). It ends with a warning that the two runs come from different commits: between them only the `dev` cases, the candidate policy file and this README changed, not the agent or the evaluator.
 
 | Metric | Baseline | Candidate | Range | Verdict |
 |--------|----------|-----------|-------|---------|
@@ -287,7 +286,7 @@ Limits of the calibration:
 * The cases `mis-001` and `mis-008` are ambiguous under the first escalation rule. They will be reviewed with a decision made before the next run
 * The metrics look at the tool calls of the whole conversation, not turn by turn, so `mis-007` does not check that the first reply calls no tool
 
-## Not in this branch yet
+## Not done yet
 
 * The measured agreement between the judge and human grades
 
