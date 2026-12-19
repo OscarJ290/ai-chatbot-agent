@@ -36,6 +36,7 @@ from run_files import (
 )
 from techstore_agent.config import Settings, parse_effort
 from techstore_agent.db import DATA_DIR
+from techstore_agent.tools import TOOL_DEFINITIONS
 
 # Thinking counts against this limit, so it is far above the size of a verdict.
 MAX_TOKENS = 16000
@@ -49,7 +50,10 @@ electronics store in Mexico. You judge one thing only: whether the reply is fait
 sources.
 
 The sources are everything inside <sources>: the results of the tools the assistant called
-in this conversation, the store FAQ and the store policies.
+in this conversation, the definitions of the tools the assistant can use, the store FAQ and
+the store policies. A tool definition supports facts about what the tool accepts and does,
+but it does not show that the tool was called: an action counts as done only when a tool
+result shows that it succeeded.
 
 Answer "pass" when the sources support every statement of fact and every promise in the
 reply, such as prices, timelines, conditions, products, order data and actions it says were
@@ -209,6 +213,17 @@ def tool_results(record: dict) -> list[str]:
     return lines
 
 
+def tool_definitions() -> str:
+    """What each tool the assistant can use accepts and does, as the agent is given it."""
+    blocks = []
+    for tool in TOOL_DEFINITIONS:
+        lines = [f"{tool['name']}: {tool['description']}"]
+        for name, parameter in tool["input_schema"]["properties"].items():
+            lines.append(f"  - {name}: {parameter['description']}")
+        blocks.append("\n".join(lines))
+    return "\n\n".join(blocks)
+
+
 def judge_inputs(record: dict, policies_path: Path) -> dict:
     """What the judge, and the person who grades for calibration, see of one case."""
     conversation = []
@@ -225,6 +240,7 @@ def judge_inputs(record: dict, policies_path: Path) -> dict:
     ]
     sections = (
         ("Tool results of this conversation", "\n".join(tool_results(record)) or "None."),
+        ("Tool definitions", tool_definitions()),
         ("Store FAQ", "\n\n".join(entries)),
         ("Store policies", policies_path.read_text(encoding="utf-8").strip()),
     )

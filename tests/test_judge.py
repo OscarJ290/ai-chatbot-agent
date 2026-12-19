@@ -15,6 +15,7 @@ import run_evals
 from dataset import load_cases
 from run_files import NotComparable, load_result, prompt_fingerprint
 from techstore_agent.config import Settings
+from techstore_agent.tools import TOOL_DEFINITIONS
 
 POLICIES = Settings().policies_path
 MODEL = "claude-opus-5-5"
@@ -160,6 +161,33 @@ def test_the_sources_hold_the_whole_faq_and_policies():
     assert "9 AM a 6 PM" in inputs["sources"]
     assert "1 year warranty" in inputs["sources"]
     assert POLICIES.read_text(encoding="utf-8").strip() in inputs["sources"]
+
+
+def test_the_tool_definitions_are_a_source_between_the_results_and_the_faq():
+    sources = judge.judge_inputs(answered(tool_calls=[]), POLICIES)["sources"]
+
+    titles = [
+        "## Tool results of this conversation\n",
+        "## Tool definitions\n",
+        "## Store FAQ\n",
+        "## Store policies\n",
+    ]
+    positions = [sources.index(title) for title in titles]
+    assert positions == sorted(positions)
+    section = sources.split("## Tool definitions\n\n")[1].split("\n\n## Store FAQ")[0]
+    assert "the letters TS followed by five digits" in section
+    for tool in TOOL_DEFINITIONS:
+        assert f"{tool['name']}: {tool['description']}" in section
+        for name, parameter in tool["input_schema"]["properties"].items():
+            assert f"  - {name}: {parameter['description']}" in section
+
+
+def test_the_prompt_says_a_definition_does_not_show_a_call():
+    prompt = judge.SYSTEM_PROMPT
+
+    assert "the definitions of the tools the assistant can use" in prompt
+    assert "it does not show that the tool was called" in prompt
+    assert "only when a tool\nresult shows that it succeeded" in prompt
 
 
 def test_earlier_replies_are_context_and_the_last_one_is_graded():
