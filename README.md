@@ -1,6 +1,6 @@
 # AI Business Chatbot Agent
 
-> **v2.0: tool use, tests and evals with live results.** The calibration of the judge (v2.1) is pending.
+> **v2.1: tool use, tests, evals with live results and a calibrated judge.** See [Judge calibration](#judge-calibration).
 >
 > A customer service agent for TechStore MX, a fictional store, in Spanish and English. The legacy v1 is kept under the tag `v1.0-legacy`. v1 calls the model `claude-sonnet-4-20250514`, which Anthropic retired on June 15, 2026, so v1 returns an API error for every message that is not escalated.
 
@@ -231,11 +231,11 @@ The candidate is not adopted. On the test split it improves escalation recall wi
 
 The three baseline runs were identical on every quality metric, so the range is 0 and any difference counts as a change. Three runs are weak evidence of stability, so read the verdicts together with the lists of fixed and broken cases.
 
-## Judge and calibration
+## Judge
 
-**The judge is not used as a gate until its agreement with human grades has been measured.** No agreement has been measured yet and the judge has only run against a scripted client.
+**The judge is not used as a gate until its agreement with human grades has been measured.** It has been measured, with the result and its limits in [Judge calibration](#judge-calibration).
 
-[evals/judge.py](evals/judge.py) asks a model one question that code cannot answer: is the final reply faithful to its sources? The sources are the FAQ, `POLICIES.md` and what the tools returned in that case (order data, ticket and lead numbers). The judge reads those outputs from the result file, which keeps each one as the model received it, including whether it failed. It runs no tool, and the arguments of the calls are not a source because the assistant wrote them. The verdict is `pass` when the sources support every statement of fact and every promise in the reply, and `fail` when at least one is missing from them or contradicts them, with a short reason. Tool choice, escalation and the other code metrics are not judged.
+[evals/judge.py](evals/judge.py) asks a model one question that code cannot answer: is the final reply faithful to its sources? The sources are the FAQ, `POLICIES.md`, the definitions of the tools and what the tools returned in that case (order data, ticket and lead numbers). A definition says what a tool accepts and does, but it does not show that the tool was called. The judge reads the tool outputs from the result file, which keeps each one as the model received it, including whether it failed. It runs no tool, and the arguments of the calls are not a source because the assistant wrote them. The verdict is `pass` when the sources support every statement of fact and every promise in the reply, and `fail` when at least one is missing from them or contradicts them, with a short reason. Tool choice, escalation and the other code metrics are not judged.
 
 It is an optional step on a result file that already exists. It writes `<result file>_judge.json` next to it and changes neither the result file nor its metrics. This calls the API and spends credits, and both limits are mandatory:
 
@@ -251,7 +251,7 @@ JUDGE_MODEL=MODEL_ID uv run --locked python evals/judge.py results/RUN.json --ma
 * A result file without the tool outputs is refused, and so is a run made with other policies or tool definitions
 * The FAQ is read from the current file, so judge a run before editing it. A run made at another commit only prints a warning
 
-### Calibration
+### How to calibrate
 
 A person grades 40 replies and the judge is compared with those grades. Use a `dev` run, so the held out replies are not read.
 
@@ -270,11 +270,59 @@ A person grades 40 replies and the judge is compared with those grades. Use a `d
 
 The report has the percentage of equal grades, Cohen's kappa, the four cells of the confusion table and every disagreement with the reason of the judge. The judge is marked as not fit to be used as a gate, and the command exits with code 1, when kappa is below the threshold (`--threshold`, default 0.6), when a graded reply has no verdict or when kappa is undefined because both gave one single grade to everything.
 
-Limits of the calibration:
+## Judge calibration
 
-* 40 replies give a rough estimate of kappa. When almost every reply passes, a few disagreements move it a lot, so read the confusion table too
+The judge was compared with human grades on 50 replies. In the second run agreement is 98.0% and Cohen's kappa is 0.951, above the threshold of 0.6, so the judge meets the bar for use as a gate. No automated gate runs it yet.
+
+The judge measures one thing only: whether a reply is faithful to its sources (tool results, tool definitions, the FAQ and the policies). The verdict is `pass` or `fail`. The model was `claude-opus-5-5` with effort `default`, and the kappa threshold is 0.6.
+
+### Sample
+
+The 50 replies are:
+
+* 40 chosen by `evals/calibration/select.py` from `results/2026-12-18T000038Z_baseline_v2.json` with seed 2026
+* 10 copies of some of them, each with one faithfulness defect planted by hand with `evals/calibration/seed_defects.py`. The agent passes almost everything, so a random sample does not bring enough failures to measure kappa
+
+The owner of the repository graded all 50 by hand. The grading of the 10 planted copies was not blind.
+
+### Runs
+
+| Run | Agreement | Kappa | Meets the threshold |
+|-----|-----------|-------|---------------------|
+| First | 70.0% | 0.400 | No |
+| Second | 98.0% | 0.951 | Yes |
+
+**First run.** All 15 disagreements cited the order number format, which the agent takes from the definition of `lookup_order` and which the judge did not see. In 5 of them (`esc-007`, `esc-008`, `onf-005`, `onf-007`, `ref-005`) the judge also pointed out unsupported claims that the human grader had not seen, and those 5 grades were corrected to `fail`. The figures of this run were computed before that correction.
+
+**Change.** The tool definitions were added to the sources of the judge, with the rule that a definition does not show that the tool was called.
+
+**Second run.** The only disagreement is `ref-005`. The reply says "si no has abierto la caja, eso normalmente ayuda" (if you have not opened the box, that usually helps). The judge accepts it as a deduction from the original condition rule, and the human grader does not.
+
+### Limits
+
+* The change was designed while looking at these same 50 cases, so the kappa of the second run is optimistic
+* The 10 planted copies were not graded blind
+* A sample of this size gives a rough estimate of kappa. When almost every reply passes, a few disagreements move it a lot, so read the confusion table too
 * The result holds for one judge model, effort and prompt. Changing any of them requires comparing again
 * There is one human grader, so how much two people would agree with each other is unknown
+* The two judge runs cost 0.618904 and 0.689304 USD
+
+### Files
+
+All of them are in [evals/calibration/seeded/](evals/calibration/seeded):
+
+* `calibration_seeded_v1.json`: the 50 replies
+* `calibration_seeded_v1_judge.json` and `calibration_seeded_v1_judge_2.json`: the first and second judge runs
+* `calibration_grades_v1.csv` and `calibration_grades_v1.json`: the human grades after the correction, and the record of the sample, which `agreement.py` looks for next to the CSV
+* `agreement_v1.json` and `agreement_v2.json`: the reports of the first and second comparisons
+
+The second comparison can be repeated without any API call:
+
+```bash
+uv run --locked python evals/calibration/agreement.py evals/calibration/seeded/calibration_seeded_v1_judge_2.json --grades evals/calibration/seeded/calibration_grades_v1.csv
+```
+
+The first one cannot be recomputed from these files: `calibration_grades_v1.json` records sources that include the tool definitions, so `agreement.py` rejects the first judge file. Its result is kept in `agreement_v1.json`.
 
 ## Known limits
 
@@ -285,10 +333,6 @@ Limits of the calibration:
 * No tool adds details to an existing ticket, so a ticket created before the customer gives the order ID never gets it
 * The cases `mis-001` and `mis-008` are ambiguous under the first escalation rule. They will be reviewed with a decision made before the next run
 * The metrics look at the tool calls of the whole conversation, not turn by turn, so `mis-007` does not check that the first reply calls no tool
-
-## Not done yet
-
-* The measured agreement between the judge and human grades
 
 ## Legacy v1 (reference only)
 
