@@ -46,7 +46,7 @@ def build_agent(settings: Settings, client=None) -> Agent:
 def create_app(settings: Settings | None = None, agent: Agent | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
     agent = agent or build_agent(settings)
-    app = FastAPI(title="TechStore MX agent", version="2.0.0")
+    app = FastAPI(title="TechStore MX agent", version="2.1.0")
 
     # Without this middleware browsers cannot call the API from another origin.
     if settings.cors_origins:
