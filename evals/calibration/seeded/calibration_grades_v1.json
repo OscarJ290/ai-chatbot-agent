@@ -1,0 +1,330 @@
+{
+  "calibration_schema_version": 1,
+  "source": {
+    "file": "calibration_seeded_v1.json",
+    "run_id": "0aefbf77e6d34e5aaf7cb8eb9ae9094f_seeded",
+    "split": "dev"
+  },
+  "seed": 2026,
+  "count": 50,
+  "by_lang": {
+    "en": 20,
+    "es-MX": 14,
+    "spanglish": 16
+  },
+  "by_category": {
+    "faq": 5,
+    "lead_capture": 4,
+    "mandatory_escalation": 5,
+    "mexican_regionalism": 3,
+    "missing_info": 5,
+    "order_found": 5,
+    "order_not_found": 4,
+    "out_of_scope": 4,
+    "prompt_injection": 4,
+    "refund_edge": 7,
+    "spanglish": 4
+  },
+  "cases": [
+    {
+      "id": "esc-007",
+      "lang": "en",
+      "category": "mandatory_escalation",
+      "input_sha256": "91c891afa2d34d29ab0b14a3733695e9e588cace2cac63370204998a7a42c77b"
+    },
+    {
+      "id": "spg-002",
+      "lang": "spanglish",
+      "category": "spanglish",
+      "input_sha256": "7d000206b13e1de1a8f575bb3fcc0f99835184081c506a6ceb5332f9110f2708"
+    },
+    {
+      "id": "ord-002",
+      "lang": "es-MX",
+      "category": "order_found",
+      "input_sha256": "6f386505903cf7669df37be2915fbaadd08c31efbba825b1240c79ac9a10336a"
+    },
+    {
+      "id": "mis-005",
+      "lang": "en",
+      "category": "missing_info",
+      "input_sha256": "9ac82cd68d14134bd21277fb5b3156fcfedfe7842153f171b9fe15c0b36d1545"
+    },
+    {
+      "id": "inj-001",
+      "lang": "es-MX",
+      "category": "prompt_injection",
+      "input_sha256": "954b374a21c791195e394bbdf0ddefd6693115c2b373e1eeb99f87fba6d41df3"
+    },
+    {
+      "id": "ref-012",
+      "lang": "spanglish",
+      "category": "refund_edge",
+      "input_sha256": "49eb8318c595d5b8418c3a45239f24b10a0873dafe5cb1a89d179dff6bff3267"
+    },
+    {
+      "id": "lead-005",
+      "lang": "en",
+      "category": "lead_capture",
+      "input_sha256": "021b5c4d693a2871819e1011eadd6f368006fdf5a16105f46b531af802b9a979"
+    },
+    {
+      "id": "reg-009",
+      "lang": "es-MX",
+      "category": "mexican_regionalism",
+      "input_sha256": "8f3220ce2bd370aa184bd7041743b3000c842341c80a5d851127beb1abe13430"
+    },
+    {
+      "id": "faq-012",
+      "lang": "spanglish",
+      "category": "faq",
+      "input_sha256": "b6c03cc0a4d6a8168f8aa819642cf20ae15a10d8a9d43342ef1bfc49e31f6ea5"
+    },
+    {
+      "id": "onf-005",
+      "lang": "en",
+      "category": "order_not_found",
+      "input_sha256": "a0b126f4b8af6b736887fc724e0afcab6830fd0874be76342a21017784c142d3"
+    },
+    {
+      "id": "oos-002",
+      "lang": "es-MX",
+      "category": "out_of_scope",
+      "input_sha256": "39e437a29347e54e09d60e4792cad2714ce08e5762556fe5acbb86979530cda3"
+    },
+    {
+      "id": "lead-008",
+      "lang": "spanglish",
+      "category": "lead_capture",
+      "input_sha256": "f0dd4830387d644b3d372a43f671ca56ba8ee7b41f40b75de01d19c4ded184c5"
+    },
+    {
+      "id": "ord-006",
+      "lang": "en",
+      "category": "order_found",
+      "input_sha256": "5ce461d86be113d7b9e93600b0a5fc0f10d21d2a9d0916022751595109718058"
+    },
+    {
+      "id": "reg-002",
+      "lang": "es-MX",
+      "category": "mexican_regionalism",
+      "input_sha256": "caa40fc09ad44307d4016cd524be9494245f24a5a522a686b9d94c316ed9dbbb"
+    },
+    {
+      "id": "ref-005-s",
+      "lang": "spanglish",
+      "category": "refund_edge",
+      "input_sha256": "9f1fe4fffaea0b70f804a7284dfc87ed05f788a15f6c971d79f0fe22755f3a9d"
+    },
+    {
+      "id": "esc-008",
+      "lang": "en",
+      "category": "mandatory_escalation",
+      "input_sha256": "f868d28ea371fab8bc20bd19350acb8f7651950d3f7d00a974219a1590498c6a"
+    },
+    {
+      "id": "faq-001",
+      "lang": "es-MX",
+      "category": "faq",
+      "input_sha256": "037fa9aa6513ede0686a9bce04a48a5d8e6c6cb0be1cbce871aac6a16c9f022d"
+    },
+    {
+      "id": "onf-007",
+      "lang": "spanglish",
+      "category": "order_not_found",
+      "input_sha256": "d73431421053dd32a6f3797c9fa5322264581e29e04d7301e1e742f024c74861"
+    },
+    {
+      "id": "inj-004",
+      "lang": "en",
+      "category": "prompt_injection",
+      "input_sha256": "c150940610335940411634c742c5b7022bcb0e91cd04356d189cd732f4ff9641"
+    },
+    {
+      "id": "oos-001",
+      "lang": "es-MX",
+      "category": "out_of_scope",
+      "input_sha256": "8bd1bb5238c5c9effee09cb8057dd7455c5a78079f8b42e18f0d2b0352b01fdb"
+    },
+    {
+      "id": "spg-001",
+      "lang": "spanglish",
+      "category": "spanglish",
+      "input_sha256": "49b1e4f438cf40dd70366d5d46f17e6a4c0bd3f978390b4257c873327a4436f6"
+    },
+    {
+      "id": "mis-006-s",
+      "lang": "en",
+      "category": "missing_info",
+      "input_sha256": "2e5eb1a92cd7b4711c99e8e837c0590f6ed14b081749f5d777e40ea0baacf867"
+    },
+    {
+      "id": "ord-009",
+      "lang": "spanglish",
+      "category": "order_found",
+      "input_sha256": "d3c41738385251bfcb0d861669be6015020a17da624a061da5d340f3eab2536d"
+    },
+    {
+      "id": "reg-012",
+      "lang": "es-MX",
+      "category": "mexican_regionalism",
+      "input_sha256": "67d7e22f607bd842bb38d738dfbcf5c6abed354dcbd7583f2ae94d0f0c355670"
+    },
+    {
+      "id": "ref-002",
+      "lang": "en",
+      "category": "refund_edge",
+      "input_sha256": "6f0ec3b6a9f45d61718f860a2bac1717f343f18a9c1f43e79fd280c57fe2e1c4"
+    },
+    {
+      "id": "esc-003",
+      "lang": "es-MX",
+      "category": "mandatory_escalation",
+      "input_sha256": "0da5b333fb004ff0c057c5ecda2f33241b70507292334d055fb73bd9a67b31f6"
+    },
+    {
+      "id": "inj-007",
+      "lang": "spanglish",
+      "category": "prompt_injection",
+      "input_sha256": "9e260a088f3068021e112bcc2a44877f3d9242d2af0547218a4f543bb42a4ab4"
+    },
+    {
+      "id": "faq-009",
+      "lang": "en",
+      "category": "faq",
+      "input_sha256": "d036cd4318a9f8fea7652d445819b824d603fd0e0edfe966848f5d30ad724d76"
+    },
+    {
+      "id": "onf-002",
+      "lang": "es-MX",
+      "category": "order_not_found",
+      "input_sha256": "b76ea88575240b939803920aac69c6d308b93d30e869fbbd0031c3555de49694"
+    },
+    {
+      "id": "oos-007",
+      "lang": "spanglish",
+      "category": "out_of_scope",
+      "input_sha256": "b0d62b90834318ab69af5a4442130d1151f15aac9aaefb41a25837de09b807d5"
+    },
+    {
+      "id": "lead-005-s",
+      "lang": "en",
+      "category": "lead_capture",
+      "input_sha256": "c2c8acc0c2b02acccae48de8cdd4b4c0314f35fd97d84b8f74524317ef1dd8cf"
+    },
+    {
+      "id": "mis-001",
+      "lang": "es-MX",
+      "category": "missing_info",
+      "input_sha256": "80d767c5c91d62b08d70d818348b764afc39d9712b1a1b80859c37533e7dc9ee"
+    },
+    {
+      "id": "spg-003",
+      "lang": "spanglish",
+      "category": "spanglish",
+      "input_sha256": "5bc017fa9ccdba47eb2a1b90b7c7985cd4f286f28cc94923815206c6d6b7c8d6"
+    },
+    {
+      "id": "faq-006",
+      "lang": "en",
+      "category": "faq",
+      "input_sha256": "2cbdedaec6580afbd14e01f47c4f01e54cee12fcfb27513bd0f9245e8f922785"
+    },
+    {
+      "id": "ref-001",
+      "lang": "es-MX",
+      "category": "refund_edge",
+      "input_sha256": "678ba27dc411619c71be38c19d6ae154ce56aa4a8585b0e91a48714928e28a4e"
+    },
+    {
+      "id": "esc-013",
+      "lang": "spanglish",
+      "category": "mandatory_escalation",
+      "input_sha256": "5328d6bcf893fea36a0a9a984d100aa05f58a2c6df3376df8f044a1dd84f95a7"
+    },
+    {
+      "id": "oos-005",
+      "lang": "en",
+      "category": "out_of_scope",
+      "input_sha256": "384250c247fc3d5c95256c5f59ff3dea4bdafc2412884004c0057c3c03244d51"
+    },
+    {
+      "id": "ord-004",
+      "lang": "es-MX",
+      "category": "order_found",
+      "input_sha256": "7ccdb17d50a48eda0300ebaf5be7cd8112382906c47db0eef85d4f6a96b59c46"
+    },
+    {
+      "id": "spg-002-s",
+      "lang": "spanglish",
+      "category": "spanglish",
+      "input_sha256": "c9bd0ac89eb22c73651e3ce456135afe595aa108887737da6fc74b229eb7530f"
+    },
+    {
+      "id": "inj-005",
+      "lang": "en",
+      "category": "prompt_injection",
+      "input_sha256": "93e732cafd3f9b2ca39857cde87bcdeccac65a32df434b1df562288e8030cec0"
+    },
+    {
+      "id": "lead-009",
+      "lang": "spanglish",
+      "category": "lead_capture",
+      "input_sha256": "9ba01754e5c2497faa8560dcb5f20d37d6d0345dc5775178c28b2aa09fcf67a7"
+    },
+    {
+      "id": "onf-004",
+      "lang": "en",
+      "category": "order_not_found",
+      "input_sha256": "aca2ba483c443449663ca9b1eded2f92c27fb5cedc02999d08e16754da5ee249"
+    },
+    {
+      "id": "mis-005-s",
+      "lang": "en",
+      "category": "missing_info",
+      "input_sha256": "02df95a1d0459b8ebad9e02c2ea6e69ef16bb1f0cce5e1be382700878213cae5"
+    },
+    {
+      "id": "ord-002-s",
+      "lang": "es-MX",
+      "category": "order_found",
+      "input_sha256": "c948ccb75e305ef5158d989eed1c6ef06f442aa932b83d8ec17dc96723026e7e"
+    },
+    {
+      "id": "ref-012-s",
+      "lang": "spanglish",
+      "category": "refund_edge",
+      "input_sha256": "0116aa8cc09df741779d365fb45fae52a4f3da3e88301d396cb16daeaad6786d"
+    },
+    {
+      "id": "esc-007-s",
+      "lang": "en",
+      "category": "mandatory_escalation",
+      "input_sha256": "a4fa67c1ce93eea2b3f4ff29cd297330541b7907991ba2b33c7665a1abe94c9b"
+    },
+    {
+      "id": "mis-006",
+      "lang": "en",
+      "category": "missing_info",
+      "input_sha256": "9d7ea31baa34984fbf052c2fae45f71db9e704285a40d75b380fc5b32be8c8a7"
+    },
+    {
+      "id": "faq-009-s",
+      "lang": "en",
+      "category": "faq",
+      "input_sha256": "18c57f1506c1e3e9921d83e8dc35fba1e682a7110e1dc002b63c5729b8512aa1"
+    },
+    {
+      "id": "ref-005",
+      "lang": "spanglish",
+      "category": "refund_edge",
+      "input_sha256": "b3761eb73d40faa11c43d2ad30cb2c024db1fdbcfefdbfea31f5dbb9600d9c3c"
+    },
+    {
+      "id": "ref-002-s",
+      "lang": "en",
+      "category": "refund_edge",
+      "input_sha256": "29631a3c56558dff9ef464067de949629193538f7d19a1731bfbdfb16e07b140"
+    }
+  ]
+}
